@@ -42,7 +42,8 @@ function add() {
 }
 
 function render(opts: { fresh?: boolean } = {}) {
-  if (!state.me) return
+  // サインインの前に見せるのは、リンクで開いた招待状だけ（オーナーの決定、2026-12-22）
+  if (!state.me && route().name !== 'invitation') return void signinScreen(begin)
   if (document.querySelector('dialog[open]')) return void (pendingRender = true)
   const r = route()
   const routeKey = location.hash || '#/'
@@ -70,6 +71,8 @@ function render(opts: { fresh?: boolean } = {}) {
       missing: !ev && fetched.get(r.coord) === 'done',
       onEdit: (prev) => openEditor({ prev, onSaved: () => render() }),
       onInvite: (prev) => openPeople(prev, () => render()),
+      // 答えるときにサインイン。終わったら同じ招待状に戻る（答えは、もう一度押したときに送る）
+      onSignIn: state.me ? undefined : () => signinScreen(begin),
     })
   } else {
     screen = homeScreen({
@@ -121,6 +124,8 @@ async function onSignOut() {
 }
 
 function begin(pubkey: string) {
+  fetched.clear()
+  guestsLoaded.clear()
   start(pubkey)
   lastRouteKey = ''
   render({ fresh: true })
@@ -146,6 +151,7 @@ followKeyboard()
 
 const me = currentPubkey()
 if (me) begin(me)
+else if (route().name === 'invitation') render({ fresh: true })
 else {
   replaceChildren(app, h('div'))
   signinScreen(begin)

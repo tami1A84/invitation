@@ -80,6 +80,8 @@ const CACHE = (pk: string) => `invitation:cache:${pk}`
 let raw: Event[] = []
 /** リンクで開いた招待状の座標（ホームには、自分が招かれていなくても並べる） */
 const opened = new Set<string>()
+/** リンクに添えられたリレー（その招待状と出欠を読むとき） */
+const hintsFor = new Map<string, string[]>()
 
 function saveCache() {
   if (!state.me) return
@@ -123,11 +125,11 @@ function absorb(events: Event[]) {
 
 function rebuild() {
   const me = state.me
-  if (!me) return
   const dels = emptyDeletions()
   for (const e of raw) addDeletion(dels, e)
   state.events = collect(raw, dels)
-  state.rsvps = latestRsvps(raw, me)
+  // サインインの前（リンクで開いた招待状を見るだけ）は、自分の答えはない
+  state.rsvps = me ? latestRsvps(raw, me) : new Map()
   emit()
 }
 
@@ -136,6 +138,8 @@ let lastLoad = 0
 
 export function start(pk: string) {
   state.me = pk
+  opened.clear()
+  state.guests.clear()
   raw = loadCache(pk)
   rebuild()
 }
@@ -297,6 +301,7 @@ export async function fetchOne(coord: string, hints: string[] = []): Promise<Cal
   const c = parseCoord(coord)
   if (!c || !EVENT_KINDS.includes(c.kind)) return null
   opened.add(coord)
+  if (hints.length) hintsFor.set(coord, hints.slice(0, 4))
   const relays = uniq([...hints, ...readRelays()]).slice(0, 14)
   const [got, dels] = await Promise.all([
     query(relays, { kinds: [c.kind], authors: [c.pubkey], '#d': [c.d] }, 5000),
@@ -310,7 +315,8 @@ export async function fetchOne(coord: string, hints: string[] = []): Promise<Cal
 
 /** 招待状の出欠を読む。 */
 export async function loadGuests(ev: CalEvent) {
-  const got = (await query(readRelays(), { kinds: [RSVP], '#a': [ev.coord], limit: 500 }, 5000)).filter(isValidEvent)
+  const relays = uniq([...(hintsFor.get(ev.coord) ?? []), ...readRelays()]).slice(0, 14)
+  const got = (await query(relays, { kinds: [RSVP], '#a': [ev.coord], limit: 500 }, 5000)).filter(isValidEvent)
   const mine = got.filter((e) => e.pubkey === state.me)
   if (mine.length) absorb(mine)
   // 自分の答えは手元の最新も入れる（送った直後に、リレーがまだ返さないことがある）

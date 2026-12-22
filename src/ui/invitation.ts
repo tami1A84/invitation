@@ -17,7 +17,7 @@ import { shareInvitation } from './people'
 const ANSWERS: RsvpStatus[] = ['accepted', 'tentative', 'declined']
 
 /** 下に浮かぶ出欠。押すと、その答えを署名して送る。今の答えに印。 */
-function rsvpDock(ev: CalEvent): HTMLElement {
+function rsvpDock(ev: CalEvent, onSignIn?: () => void): HTMLElement {
   const current = statusOf(ev.coord)
   const error = h('p', { class: 'dock-error', role: 'alert' })
   const group = h(
@@ -27,6 +27,7 @@ function rsvpDock(ev: CalEvent): HTMLElement {
       const on = current === st
       const b = button({ class: `rsvp-option${on ? ' on' : ''}`, 'aria-pressed': String(on) }, on ? icon('check') : null, ANSWER_LABEL[st])
       b.addEventListener('click', async () => {
+        if (onSignIn) return onSignIn()
         error.textContent = ''
         for (const x of group.querySelectorAll('button')) x.disabled = true
         try {
@@ -80,7 +81,14 @@ async function addToCalendar(ev: CalEvent) {
 
 export function invitationScreen(
   ev: CalEvent | null,
-  opts: { backHref: string; missing: boolean; onEdit: (ev: CalEvent) => void; onInvite: (ev: CalEvent) => void },
+  opts: {
+    backHref: string
+    missing: boolean
+    onEdit: (ev: CalEvent) => void
+    onInvite: (ev: CalEvent) => void
+    /** サインインの前：出欠を押したらサインインへ */
+    onSignIn?: () => void
+  },
 ): HTMLElement {
   if (!ev) {
     return h(
@@ -90,7 +98,7 @@ export function invitationScreen(
       h('main', { class: 'invitation-main' }, opts.missing ? h('p', { class: 'missing' }, '招待状が見つかりませんでした。') : null),
     )
   }
-  const mine = ev.pubkey === state.me
+  const mine = !!state.me && ev.pubkey === state.me
   const past = isPast(ev)
   const tz = !ev.allDay && ev.tzid && ev.tzid !== localTimeZone() ? ev.tzid : null
   const [line1, line2] = whenLines(ev)
@@ -144,7 +152,7 @@ export function invitationScreen(
       right: [shareButton, mine ? button({ class: 'glass-button capsule', onclick: () => opts.onEdit(ev) }, h('span', {}, '編集')) : null],
     }),
     main,
-    !mine && !past ? rsvpDock(ev) : null,
+    !mine && !past ? rsvpDock(ev, opts.onSignIn) : null,
   )
 }
 
