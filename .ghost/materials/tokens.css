@@ -1,0 +1,297 @@
+/* 「招待状」デザイントークン。スタイルはこのカスタムプロパティだけで書く。
+   色・角丸・余白・時間を直接書かない。値を変えるときはこのファイルだけを編集する。
+   色の考え方は foundation.color。地はアイコンの紺（夜）、招待状とシートは生成りの紙、
+   操作は封蝋の金、取り消せないことはレンガ。ライト／ダークは prefers-color-scheme で切り替わる。 */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── 色：地（アイコンの紺の板）。どの画面も同じ ───── */
+  --bg: #2B3F57;                /* 地 */
+  --surface: #344A64;           /* 地の上のグループの面 */
+  --surface-pressed: #3E5672;
+  --fill-quiet: #3A516C;        /* 控えめなボタンの面 */
+  --scrim: rgba(12, 18, 28, 0.45);
+
+  /* ── 色：文字（地の上） ───────────────────── */
+  --label: #F4EEE2;             /* 生成り。地の上で9.3:1 */
+  --label-secondary: #C3CAD4;   /* 地の上で6.5:1、面の上で5.5:1 */
+  --label-tertiary: #8E9BAD;    /* プレースホルダー。情報は載せない */
+  --separator: rgba(244, 238, 226, 0.16);
+
+  /* ── 色：封蝋の金。押せるもの、自分の答えの印 ─── */
+  --tint: #E8B072;              /* 地の上で5.6:1、面の上で4.7:1 */
+  --tint-pressed: #F0C391;
+  --tint-disabled: #4A5F79;
+  --label-on-tint: #1F2B3B;     /* 金の上で7.4:1 */
+  --focus-ring: #E8B072;
+
+  /* ── 色：レンガ。取り消せないこと ─────────── */
+  --destructive: #F2AC9E;       /* 地の上で5.7:1。色に頼らず、文言と確認で伝える */
+
+  /* ── アバターの代わり（写真がないとき）。灰色だけ ── */
+  --avatar-fallback-bg: #637083;
+  --avatar-fallback-fg: #FFFFFF;
+
+  /* ── 紙：シートとメニュー。中では文字と操作の色が紙の色に替わる ── */
+  --paper: #F4EEE2;
+  --paper-surface: #FFFCF6;
+  --paper-pressed: #E6DECE;
+  --paper-fill: #E9E1D1;
+  --paper-label: #1F2B3B;       /* 紙の上で12.4:1 */
+  --paper-label-secondary: #5A6372; /* 紙の上で5.3:1 */
+  --paper-label-tertiary: #9AA0A8;
+  --paper-separator: rgba(31, 43, 59, 0.14);
+  --paper-tint: #934840;        /* レンガ。紙の上で5.6:1、控えめな面の上で5.0:1 */
+  --paper-tint-pressed: #7A3B35;
+  --paper-tint-disabled: #D5CCBB;
+  --paper-label-on-tint: #FFF8EE; /* レンガの上で6.1:1 */
+  --paper-destructive: #934840;
+
+  /* ── 便箋：招待状の色（アイコンの4つの色）。値は下の [data-stationery] に ── */
+  --seal: #A3602C;              /* 封蝋の印（飾り、情報は載せない）。--seal-fg で4.4:1 */
+  --seal-fg: #FFF1DC;
+  --card-shadow: 0 1px 0 rgba(0, 0, 0, 0.06), 0 10px 28px rgba(8, 14, 24, 0.28);
+  --bg-gradient: linear-gradient(180deg, #24364C 0%, #2B3F57 50%, #4B4436 100%); /* ホームの地。下に封蝋の色が差す */
+
+  /* ── ガラス：浮いて操作するもの（上部のボタン、下の出欠）だけ ── */
+  --glass-fill: rgba(43, 63, 87, 0.62);
+  --glass-filter: blur(20px) saturate(160%);
+  --glass-fallback: #344A64;
+  --glass-shadow: 0 0 0 0.5px rgba(244, 238, 226, 0.14), 0 6px 20px rgba(8, 14, 24, 0.30);
+
+  /* ── 文字。基準サイズはDynamic Type（-apple-system-body）に従う ── */
+  --font-ui: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+  --font-letter: ui-serif, "Hiragino Mincho ProN", "YuMincho", serif; /* 招待状の名前（Safari では New York とヒラギノ明朝） */
+  --text-title: 600 1.0625rem/1.3 var(--font-ui);        /* 上部の中央、シートの見出し */
+  --text-large: 700 2.125rem/1.15 var(--font-ui);        /* ホームの「招待状」 */
+  --text-headline: 600 1rem/1.3 var(--font-ui);          /* ボタン、行の見出し */
+  --text-body: 400 1rem/1.5 var(--font-ui);              /* メモ、入力欄 */
+  --text-label: 400 0.8125rem/1.35 var(--font-ui);       /* 補足、数 */
+  --text-section: 600 0.8125rem/1.35 var(--font-ui);     /* 「これから」「参加 3人」 */
+  --text-card-title: 600 1.625rem/1.2 var(--font-letter);   /* ホームの招待状の名前 */
+  --text-poster-title: 600 2.375rem/1.15 var(--font-letter); /* 開いた招待状の名前 */
+  --text-card-when: 600 0.9375rem/1.35 var(--font-ui);   /* 招待状の日時 */
+  --text-card-sub: 400 0.875rem/1.35 var(--font-ui);     /* 招待状の場所、主催 */
+  --text-seal: 700 1.0625rem/1 var(--font-letter);       /* 封蝋の印の1文字 */
+  --text-mono: 400 0.875rem/1.4 var(--font-mono);        /* npub */
+  --input-text-min: 16px;       /* 入力欄の文字の下限（Safariに拡大させない） */
+  --text-welcome: 700 2.125rem/1.2 var(--font-ui);       /* 初回の画面のアプリ名（家族で共通） */
+
+  /* ── 余白は5段 ───────────────────────────── */
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap-md: 12px;
+  --gap-lg: 16px;
+  --gap-xl: 24px;
+  --inset-page: 16px;
+
+  /* ── 角丸 ─────────────────────────────── */
+  --radius-control: 9999px;     /* 押せるもの：円、カプセル */
+  --radius-surface: 22px;       /* シート、グループの面 */
+  --radius-card: 28px;          /* 招待状 */
+  --radius-app-icon: 22%;       /* 初回の画面のアプリアイコン（家族で共通） */
+
+  /* ── サイズ ───────────────────────────── */
+  --hit-min: 44px;
+  --glass-size: 44px;
+  --dock: 52px;                 /* 下に浮かぶ出欠の高さ */
+  --icon: 22px;
+  --icon-stroke: 1.75;
+  --icon-welcome: 112px;        /* 初回の画面のアプリアイコン（家族で共通） */
+  --avatar: 28px;
+  --seal-size: 44px;
+  --swatch: 36px;               /* 便箋を選ぶ円 */
+  --card-min: 11rem;            /* ホームの招待状の高さの下限 */
+  --poster-min: 22rem;          /* 開いた招待状の高さの下限 */
+  --focus-width: 2px;
+  --hairline: 0.5px;
+  --check-width: 2px;           /* 選んだ便箋の輪 */
+  --content-max: 40rem;
+
+  /* ── モーション ───────────────────────────── */
+  --dur-fast: 120ms;
+  --dur-normal: 240ms;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --press-scale: 0.97;          /* 押したときだけ少し縮む */
+
+  /* ── セーフエリア ─────────────────────────── */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121A26;
+    --surface: #1B2636;
+    --surface-pressed: #243246;
+    --fill-quiet: #213044;
+    --scrim: rgba(0, 0, 0, 0.55);
+    --label-secondary: #AEB6C2;
+    --label-tertiary: #6E7B8C;
+    --separator: rgba(244, 238, 226, 0.12);
+    --tint-disabled: #2E3D52;
+    --avatar-fallback-bg: #4E5A6A;
+    --paper: #1B2636;
+    --paper-surface: #233044;
+    --paper-pressed: #2C3B51;
+    --paper-fill: #263449;
+    --paper-label: #F4EEE2;
+    --paper-label-secondary: #AEB6C2;
+    --paper-label-tertiary: #6E7B8C;
+    --paper-separator: rgba(244, 238, 226, 0.12);
+    --paper-tint: #E8B072;
+    --paper-tint-pressed: #F0C391;
+    --paper-tint-disabled: #33435A;
+    --paper-label-on-tint: #1F2B3B;
+    --paper-destructive: #F2AC9E;
+    --bg-gradient: linear-gradient(180deg, #0E151F 0%, #121A26 50%, #2A2620 100%);
+    --glass-fill: rgba(27, 38, 54, 0.62);
+    --glass-fallback: #1B2636;
+    --glass-shadow: 0 0 0 0.5px rgba(244, 238, 226, 0.12), 0 6px 20px rgba(0, 0, 0, 0.45);
+    --card-shadow: 0 1px 0 rgba(0, 0, 0, 0.2), 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* 紙の上（シートとメニュー）：役割の名前はそのまま、値を紙の色に替える */
+.sheet,
+.menu {
+  --label: var(--paper-label);
+  --label-secondary: var(--paper-label-secondary);
+  --label-tertiary: var(--paper-label-tertiary);
+  --surface: var(--paper-surface);
+  --surface-pressed: var(--paper-pressed);
+  --fill-quiet: var(--paper-fill);
+  --separator: var(--paper-separator);
+  --tint: var(--paper-tint);
+  --tint-pressed: var(--paper-tint-pressed);
+  --tint-disabled: var(--paper-tint-disabled);
+  --label-on-tint: var(--paper-label-on-tint);
+  --focus-ring: var(--paper-tint);
+  --destructive: var(--paper-destructive);
+}
+
+/* 便箋：招待状の面（ホームの一覧）と、開いた招待状・書く画面の地。
+   中では文字・操作・面・ガラスの役割の値が便箋の色に替わる。コントラストは文字と地のいちばん暗い・明るい端で4.5:1以上 */
+[data-stationery='paper'] {
+  --card-bg: #EFE7D6;
+  --card-fg: #23304A;           /* 9.2:1 */
+  --card-sub: #515A69;          /* 4.9:1 */
+  --card-edge: transparent;
+  --st-grad: linear-gradient(180deg, #F4EEE2 0%, #EFE7D6 45%, #E3D6BE 100%);
+  --label: #23304A;
+  --label-secondary: #515A69;
+  --label-tertiary: #8A8F96;
+  --tint: #23304A;
+  --tint-pressed: #34446A;
+  --tint-disabled: rgba(35, 48, 74, 0.25);
+  --label-on-tint: #F4EEE2;     /* 11.4:1 */
+  --focus-ring: #23304A;
+  --destructive: #934840;       /* 4.5:1 */
+  --surface: rgba(255, 255, 255, 0.55);
+  --surface-pressed: rgba(255, 255, 255, 0.8);
+  --fill-quiet: rgba(35, 48, 74, 0.08);
+  --separator: rgba(35, 48, 74, 0.14);
+  --glass-fill: rgba(255, 255, 255, 0.45);
+  --glass-fallback: #EAE1CF;
+  --glass-shadow: 0 0 0 0.5px rgba(35, 48, 74, 0.12), 0 6px 20px rgba(35, 48, 74, 0.12);
+}
+[data-stationery='clay'] {
+  --card-bg: #9F574D;
+  --card-fg: #FBF4EA;           /* 4.9:1 */
+  --card-sub: #FFF3EE;
+  --card-edge: transparent;
+  --st-grad: linear-gradient(180deg, #A35A4F 0%, #934F45 45%, #7E4139 100%);
+  --label: #FBF4EA;             /* 4.7:1〜7.1:1 */
+  --label-secondary: #FFF3EE;   /* 4.7:1 */
+  --label-tertiary: rgba(251, 244, 234, 0.6);
+  --tint: #FBF4EA;
+  --tint-pressed: #FFFFFF;
+  --tint-disabled: rgba(251, 244, 234, 0.35);
+  --label-on-tint: #7A3B35;     /* 7.7:1 */
+  --focus-ring: #FBF4EA;
+  --destructive: #FFF3EE;
+  --surface: rgba(60, 20, 15, 0.16);
+  --surface-pressed: rgba(60, 20, 15, 0.26);
+  --fill-quiet: rgba(60, 20, 15, 0.16);
+  --separator: rgba(251, 244, 234, 0.2);
+  --glass-fill: rgba(60, 20, 15, 0.2);
+  --glass-fallback: #8E4D44;
+  --glass-shadow: 0 0 0 0.5px rgba(251, 244, 234, 0.16), 0 6px 20px rgba(40, 12, 8, 0.25);
+}
+[data-stationery='wax'] {
+  --card-bg: #C98A48;
+  --card-fg: #22170C;           /* 6.0:1 */
+  --card-sub: #3E2A17;          /* 4.7:1 */
+  --card-edge: transparent;
+  --st-grad: linear-gradient(180deg, #D9A05C 0%, #D19550 45%, #C98A48 100%);
+  --label: #22170C;
+  --label-secondary: #3E2A17;
+  --label-tertiary: rgba(34, 23, 12, 0.5);
+  --tint: #22170C;
+  --tint-pressed: #3E2A17;
+  --tint-disabled: rgba(34, 23, 12, 0.3);
+  --label-on-tint: #F7E3C8;     /* 14.0:1 */
+  --focus-ring: #22170C;
+  --destructive: #5C1F14;       /* 5.2:1 */
+  --surface: rgba(255, 255, 255, 0.25);
+  --surface-pressed: rgba(255, 255, 255, 0.4);
+  --fill-quiet: rgba(34, 23, 12, 0.08);
+  --separator: rgba(34, 23, 12, 0.16);
+  --glass-fill: rgba(255, 255, 255, 0.28);
+  --glass-fallback: #C08341;
+  --glass-shadow: 0 0 0 0.5px rgba(34, 23, 12, 0.14), 0 6px 20px rgba(60, 35, 10, 0.2);
+}
+[data-stationery='night'] {
+  --card-bg: #1D2B3F;
+  --card-fg: #F4EEE2;           /* 12.4:1 */
+  --card-sub: #C3CAD4;          /* 8.7:1 */
+  --card-edge: rgba(244, 238, 226, 0.18);
+  --st-grad: linear-gradient(180deg, #2A3E5A 0%, #1D2B3F 45%, #16223A 100%);
+  --label: #F4EEE2;
+  --label-secondary: #C3CAD4;   /* 6.6:1 */
+  --label-tertiary: #8E9BAD;
+  --tint: #E8B072;              /* 5.6:1 */
+  --tint-pressed: #F0C391;
+  --tint-disabled: rgba(244, 238, 226, 0.25);
+  --label-on-tint: #1F2B3B;
+  --focus-ring: #E8B072;
+  --destructive: #F2AC9E;
+  --surface: rgba(255, 255, 255, 0.08);
+  --surface-pressed: rgba(255, 255, 255, 0.14);
+  --fill-quiet: rgba(255, 255, 255, 0.1);
+  --separator: rgba(244, 238, 226, 0.16);
+  --glass-fill: rgba(255, 255, 255, 0.12);
+  --glass-fallback: #22324A;
+  --glass-shadow: 0 0 0 0.5px rgba(244, 238, 226, 0.14), 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --separator: rgba(244, 238, 226, 0.45);
+    --paper-separator: rgba(31, 43, 59, 0.45);
+  }
+  :root,
+  [data-stationery] {
+    --glass-fill: var(--glass-fallback);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-stationery] {
+    --glass-fill: var(--glass-fallback);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-normal: var(--dur-fast);
+    --press-scale: 1;
+  }
+}
