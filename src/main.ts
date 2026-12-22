@@ -1,0 +1,152 @@
+// 起動と画面の切り替え。画面は hash で開ける（#/ ホーム、#/i/naddr… 招待状）。
+
+import './app.css'
+import { decode } from 'nostr-tools/nip19'
+import { h, replaceChildren } from './lib/dom'
+import { currentPubkey, signOut } from './lib/keys'
+import { followKeyboard } from './lib/keyboard'
+import { fetchOne, forget, load, loadGuests, refreshIfStale, start, state, subscribe, unanswered } from './lib/store'
+import { openAccount } from './ui/account'
+import { confirmSheet, homeScreenNotice, transition } from './ui/common'
+import { openEditor } from './ui/editor'
+import { currentFilter, FILTER_TITLE, homeScreen, invitationHref, setFilter, type Filter } from './ui/home'
+import { openMenu } from './ui/menu'
+import { invitationScreen } from './ui/invitation'
+import { openPeople } from './ui/people'
+import { signinScreen } from './ui/signin'
+
+const app = document.getElementById('app')!
+
+type Route = { name: 'home' } | { name: 'invitation'; coord: string; relays: string[] }
+
+function route(): Route {
+  const hash = location.hash.replace(/^#/, '') || '/'
+  const m = /^\/i\/(naddr1[02-9ac-hj-np-z]+)$/.exec(hash)
+  if (m) {
+    try {
+      const d = decode(m[1]!)
+      if (d.type === 'naddr') return { name: 'invitation', coord: `${d.data.kind}:${d.data.pubkey}:${d.data.identifier}`, relays: d.data.relays ?? [] }
+    } catch {
+      /* 壊れたリンクはホームへ */
+    }
+  }
+  return { name: 'home' }
+}
+
+let lastRouteKey = ''
+const fetched = new Map<string, 'loading' | 'done'>()
+const guestsLoaded = new Set<string>()
+
+function add() {
+  openEditor({ onSaved: (ev) => (location.hash = invitationHref(ev)) })
+}
+
+function render(opts: { fresh?: boolean } = {}) {
+  if (!state.me) return
+  if (document.querySelector('dialog[open]')) return void (pendingRender = true)
+  const r = route()
+  const routeKey = location.hash || '#/'
+  const fresh = opts.fresh || routeKey !== lastRouteKey
+  const y = window.scrollY
+  lastRouteKey = routeKey
+  document.body.dataset.screen = r.name
+
+  let screen: HTMLElement
+  if (r.name === 'invitation') {
+    const ev = state.events.get(r.coord) ?? null
+    if (!fetched.has(r.coord)) {
+      fetched.set(r.coord, 'loading')
+      void fetchOne(r.coord, r.relays).finally(() => {
+        fetched.set(r.coord, 'done')
+        render()
+      })
+    }
+    if (ev && !guestsLoaded.has(ev.coord)) {
+      guestsLoaded.add(ev.coord)
+      void loadGuests(ev)
+    }
+    screen = invitationScreen(ev, {
+      backHref: '#/',
+      missing: !ev && fetched.get(r.coord) === 'done',
+      onEdit: (prev) => openEditor({ prev, onSaved: () => render() }),
+      onInvite: (prev) => openPeople(prev, () => render()),
+    })
+  } else {
+    screen = homeScreen({
+      add,
+      account: () => openAccount(onSignOut),
+      filter: (anchor) =>
+        openMenu(
+          anchor,
+          (Object.keys(FILTER_TITLE) as Filter[]).map((f, i) => ({
+            label: FILTER_TITLE[f],
+            checked: f === currentFilter(),
+            separated: i === 3,
+            onSelect: () => transition(() => (setFilter(f), render({ fresh: true }))),
+          })),
+        ),
+    })
+  }
+
+  replaceChildren(app, screen, r.name === 'home' ? homeScreenNotice() : null)
+  if (fresh) window.scrollTo(0, 0)
+  else window.scrollTo(0, y)
+
+  // 答えていない招待状の数をアプリのバッジに
+  const n = unanswered().length
+  const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
+  void (n ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(() => {})
+}
+
+let pendingRender = false
+document.addEventListener(
+  'close',
+  () => {
+    if (!pendingRender) return
+    pendingRender = false
+    requestAnimationFrame(() => render())
+  },
+  true,
+)
+
+async function onSignOut() {
+  if (!(await confirmSheet(null, 'サインアウト'))) return
+  const me = state.me
+  signOut()
+  if (me) forget(me)
+  fetched.clear()
+  guestsLoaded.clear()
+  location.hash = '#/'
+  signinScreen(begin)
+}
+
+function begin(pubkey: string) {
+  start(pubkey)
+  lastRouteKey = ''
+  render({ fresh: true })
+  void load()
+}
+
+// ホームと招待状のあいだは、View Transitions で招待状がそのまま広がるように見せる
+window.addEventListener('hashchange', () => transition(() => render()))
+
+subscribe(() => render())
+
+const wake = () => {
+  if (document.visibilityState === 'visible') refreshIfStale()
+}
+document.addEventListener('visibilitychange', wake)
+window.addEventListener('pageshow', wake)
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  void navigator.serviceWorker.register('/sw.js')
+}
+
+followKeyboard()
+
+const me = currentPubkey()
+if (me) begin(me)
+else {
+  replaceChildren(app, h('div'))
+  signinScreen(begin)
+}

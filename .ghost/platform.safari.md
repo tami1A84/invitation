@@ -1,0 +1,63 @@
+---
+for: HTMLのhead、マニフェスト、アプリアイコン、ビューポート、スクロール、入力欄、ストレージ、オフライン、バッジ、共有、.ics、View Transitions、配信の設定。
+materials:
+  - .ghost/materials/app-icon-source.jpg
+  - index.html
+  - public/manifest.webmanifest
+  - public/sw.js
+  - vercel.json
+  - scripts/build-icons.py
+---
+
+## Usage
+
+前提は **iOS 18以降の Safari で、ホーム画面に追加した Web アプリ**。タブで開いても動くが、基準はホーム画面から起動した状態。
+ネイティブらしさは、OS の仕組みにそのまま乗ることで作る：文書のスクロール、システムの書体と `ui-serif`、日付と時刻の入力欄の OS のホイール、
+`<dialog>` と popover、View Transitions、スクロール連動アニメーション（Safari 26）、すりガラス、共有シート、アプリのバッジ、.ics の「カレンダーに追加」。
+
+## Rules
+
+### head とマニフェスト
+
+- ビューポートは `width=device-width, initial-scale=1, viewport-fit=cover`。拡大を禁止しない（Obligation）。
+- `theme-color` はライトとダークで2つ（値は `--bg`）。`color-scheme` は `light dark`。`format-detection` で電話番号の自動リンクを止める。
+- ステータスバーは `black-translucent`（紺の地と便箋の上に重ねる）。上部のバーはセーフエリアを足す。
+- `manifest.webmanifest`：`"display": "standalone"`、`"lang": "ja"`、`"name"`・`"short_name"` は「招待状」、`id` と `start_url` は `/#/`。
+
+### アプリアイコン
+
+- 元の絵は `.ghost/materials/app-icon-source.jpg`（1024×1024、粘土の封筒と封蝋。オーナーから受け取った絵、2026-12-22）。描き直さず、色も変えない。
+- `scripts/build-icons.py` で書き出す：`apple-touch-icon` 180px、32px、192px・512px（`any`）、512px の maskable。角丸は付けない。
+
+### 画面とスクロール
+
+- 高さは `100dvh` と `env(safe-area-inset-*)`。`100vh` は使わない。
+- スクロールするのは文書（`body`）。書く画面は全画面の `<dialog>` で、その中がスクロールする。
+- 画面の外の招待状は `content-visibility: auto` と `contain-intrinsic-size`。
+- 押せる要素は `-webkit-tap-highlight-color: transparent` と `touch-action: manipulation`。
+- 日付と時刻は `<input type="datetime-local">`（終日の招待状を直すときだけ `date`）。自前のピッカーを作らない。
+- 書く画面の名前は `field-sizing: content` で伸ばす。使えない Safari では入力ごとに高さを合わせる。
+- シートとキーボードは共通部品 `src/lib/keyboard.ts`（`foundation.family`）。
+- 新しい CSS の機能（スクロール連動、`backdrop-filter`）は `@supports` で囲み、使えない Safari でも中身は同じに見せる。
+
+### 共有とカレンダー
+
+- 「共有」は `navigator.share()`（招待状のリンク、`#/i/naddr…`、主催者の書き込み用リレーを2つまで添える）。使えないときは、その場でコピー。
+- 「カレンダーに追加」は、その招待状だけの .ics を端末の中で作って開く（`download` を付けない）。UID は「カレンダー」と同じ作り（座標から）なので、二重にならない。
+- 答えていない、これからの招待状の数を `navigator.setAppBadge()` で出す（使えるときだけ）。
+
+### データ
+
+- 端末の保存は、表示を速くするためだけ（`localStorage`、鍵ごと）。書き込みの元にしない。サインアウトで消す。
+- Service Worker がキャッシュするのは骨組みだけ。リレーとの通信は入れない。
+
+### 配信
+
+- 置き場所は `invitation.atwig.xyz`（Vercel、@twig の `foundation.newapps`）。サーバーの関数は置かない。
+- CSP は `script-src 'self'`、`connect-src 'self' wss:`、外の画像・フォント・計測のスクリプトは読み込まない。
+
+## Never
+
+- `user-scalable=no` や `maximum-scale` を使わない。
+- `alert`・`confirm`・`prompt` を使わない。代わりにシート。
+- 外のサイトのフォント、画像、計測のスクリプトを読み込まない。
