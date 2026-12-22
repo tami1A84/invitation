@@ -49,16 +49,16 @@ materials:
 
 ### データ
 
-- 端末の保存は、表示を速くするためだけ（`localStorage`、鍵ごと）。書き込みの元にしない。サインアウトで消す。
+- 端末の保存は、表示を速くするためだけ（`localStorage`、鍵ごと。自分のプロフィールも覚えて、アイコンをすぐ出す）。書き込みの元にしない。サインアウトで消す。
 - Service Worker がキャッシュするのは骨組みだけ。リレーとの通信は入れない。
 
 ### 配信
 
 - 置き場所は `invitation.atwig.xyz`（Vercel、@twig の `foundation.newapps`）。サーバーの関数は置かない。
-- CSP は `script-src 'self'`、`connect-src 'self' wss:`、外の画像・フォント・計測のスクリプトは読み込まない。
+- CSP は `script-src 'self'`、`connect-src 'self' wss:`、`img-src 'self' data: https:`。外から読む画像は、自分とフォローしている人のプロフィールの写真だけ（`foundation.family`、`no-referrer`）。フォントと計測のスクリプトは読み込まない。
 
 ## Never
 
 - `user-scalable=no` や `maximum-scale` を使わない。
 - `alert`・`confirm`・`prompt` を使わない。代わりにシート。
-- 外のサイトのフォント、画像、計測のスクリプトを読み込まない。
+- 外のサイトのフォント、計測のスクリプトを読み込まない。画像はプロフィールの写真だけ（自分とフォローしている人）。
