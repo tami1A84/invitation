@@ -2,7 +2,12 @@
 
 import type { Event } from 'nostr-tools'
 import { newer } from './nip52'
-import { relayUrl, type ProfileLike } from './format'
+import { httpsOnly, relayUrl, type ProfileLike } from './format'
+
+/** 名前と、プロフィールの写真（https: だけ）。 */
+export interface Profile extends ProfileLike {
+  picture?: string
+}
 
 /** プロフィールと関係リストを探すアグリゲーター（オーナーの指定、foundation.family）。 */
 export const AGGREGATORS = [
@@ -37,13 +42,13 @@ export function relayList(e: Event | null): { read: string[]; write: string[] } 
   return { read: uniq(read).slice(0, 10), write: uniq(write).slice(0, 10) }
 }
 
-export function profileOf(e: Event | null): ProfileLike | null {
+export function profileOf(e: Event | null): Profile | null {
   if (!e) return null
   try {
     const v = JSON.parse(e.content)
     if (!v || typeof v !== 'object') return null
     const s = (x: unknown) => (typeof x === 'string' && x.length <= 1000 ? x : undefined)
-    return { name: s(v.name), display_name: s(v.display_name), nip05: s(v.nip05) }
+    return { name: s(v.name), display_name: s(v.display_name), nip05: s(v.nip05), picture: httpsOnly(v.picture) ?? undefined }
   } catch {
     return null
   }

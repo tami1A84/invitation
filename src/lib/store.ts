@@ -3,9 +3,9 @@
 import type { Event } from 'nostr-tools'
 import { naddrEncode } from 'nostr-tools/nip19'
 import { sign } from './keys'
+import { httpsOnly } from './format'
 import { publish, query, AGGREGATORS, FALLBACK } from './relays'
-import { followsOf, newestOf, profileOf, relayList } from './feed'
-import type { ProfileLike } from './format'
+import { followsOf, newestOf, profileOf, relayList, type Profile } from './feed'
 import {
   addDeletion,
   buildDeletion,
@@ -29,7 +29,7 @@ import { buildInvitation, draftOf, guestList, isInvitation, stationeryOf, type G
 
 export interface State {
   me: string | null
-  profile: ProfileLike | null
+  profile: Profile | null
   read: string[]
   write: string[]
   follows: string[]
@@ -39,7 +39,7 @@ export interface State {
   rsvps: Map<string, Rsvp>
   /** 招待状ごとの出欠（読んだときだけ） */
   guests: Map<string, Guest[]>
-  names: Map<string, ProfileLike>
+  names: Map<string, Profile>
   loaded: boolean
 }
 
@@ -105,6 +105,7 @@ function loadCache(pk: string): Event[] {
 export function forget(pk: string) {
   try {
     localStorage.removeItem(CACHE(pk))
+    localStorage.removeItem(PROFILE(pk))
   } catch {
     /* 消せなくても次のサインインで上書きする */
   }
@@ -136,8 +137,29 @@ function rebuild() {
 // ── 読む ─────────────────────────────
 let lastLoad = 0
 
+const PROFILE = (pk: string) => `invitation:profile:${pk}`
+function saveProfile() {
+  if (!state.me || !state.profile) return
+  try {
+    localStorage.setItem(PROFILE(state.me), JSON.stringify(state.profile))
+  } catch {
+    /* 保存できなくても、次に読み直す */
+  }
+}
+function loadProfile(pk: string): Profile | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PROFILE(pk)) ?? 'null')
+    if (!v || typeof v !== 'object') return null
+    const str = (x: unknown) => (typeof x === 'string' ? x : undefined)
+    return { name: str(v.name), display_name: str(v.display_name), nip05: str(v.nip05), picture: str(v.picture) && httpsOnly(v.picture) ? v.picture : undefined }
+  } catch {
+    return null
+  }
+}
+
 export function start(pk: string) {
   state.me = pk
+  state.profile = loadProfile(pk)
   opened.clear()
   state.guests.clear()
   raw = loadCache(pk)
@@ -150,7 +172,8 @@ export async function load() {
   lastLoad = Date.now()
   const meta = (await query(AGGREGATORS, { kinds: [0, 3, 10002], authors: [me] }, 4000)).filter(isValidEvent)
   if (state.me !== me) return
-  state.profile = profileOf(newestOf(meta, me, 0))
+  state.profile = profileOf(newestOf(meta, me, 0)) ?? state.profile
+  saveProfile()
   const rl = relayList(newestOf(meta, me, 10002))
   state.read = rl.read
   state.write = rl.write
@@ -234,6 +257,16 @@ export function unanswered(now = Date.now() / 1000): CalEvent[] {
   return [...state.events.values()].filter(
     (e) => e.pubkey !== me && e.participants.some((p) => p.pubkey === me) && !state.rsvps.has(e.coord) && !isPast(e, now),
   )
+}
+
+/** 写真を読み込んでよい人：自分と、自分がフォローしている人だけ（foundation.family）。 */
+export function mayLoadPicture(pubkey: string): boolean {
+  return !!state.me && (pubkey === state.me || followSet().has(pubkey))
+}
+let followCache: { list: string[]; set: Set<string> } | null = null
+function followSet(): Set<string> {
+  if (followCache?.list !== state.follows) followCache = { list: state.follows, set: new Set(state.follows) }
+  return followCache.set
 }
 
 export function statusOf(coord: string): RsvpStatus | null {
