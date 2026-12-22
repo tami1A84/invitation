@@ -39,6 +39,7 @@ materials:
 - 書く画面の名前は `field-sizing: content` で伸ばす。使えない Safari では入力ごとに高さを合わせる。
 - シートとキーボードは共通部品 `src/lib/keyboard.ts`（`foundation.family`）。
 - 新しい CSS の機能（スクロール連動、`backdrop-filter`）は `@supports` で囲み、使えない Safari でも中身は同じに見せる。
+- ぼかし（`backdrop-filter`）は、地の色が変わらない画面の、浮いて押せるものだけ。書く画面とガラスの面には使わない（便箋を変えたときに古い色が残るため）。
 
 ### 共有とカレンダー
 
