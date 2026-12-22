@@ -111,7 +111,7 @@ p {
   margin-right: calc(var(--gap-xs) * -1);
 }
 .glass-button:active {
-  transform: scale(0.94);
+  transform: scale(var(--press-scale));
 }
 .glass-capsule {
   display: inline-flex;
