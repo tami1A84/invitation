@@ -86,7 +86,7 @@ export function homeScreen(handlers: { add: () => void; account: () => void; fil
       evs.length
         ? h('ul', { class: 'cards' }, evs.map((ev) => h('li', {}, h('a', { class: 'card-link', href: invitationHref(ev) }, cardFor(ev)))))
         : state.loaded && f === 'upcoming'
-          ? h('div', { class: 'empty' }, h('img', { src: `${import.meta.env.BASE_URL}icons/icon-192.png`, alt: '', width: 72, height: 72 }), button({ class: 'primary', onclick: handlers.add }, '招待状をつくる'))
+          ? h('div', { class: 'empty' }, h('img', { src: `${import.meta.env.BASE_URL}icons/art-192.png`, alt: '', width: 72, height: 72 }), button({ class: 'primary', onclick: handlers.add }, '招待状をつくる'))
           : null,
     ),
     h('nav', { class: 'fab' }, button({ class: 'glass-button fab-add', 'aria-label': '新しい招待状', onclick: handlers.add }, icon('plus'))),
