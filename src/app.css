@@ -799,6 +799,33 @@ a.primary {
   color: var(--label-secondary);
   overflow-wrap: anywhere;
 }
+.hero-place a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--gap-xs);
+  color: inherit;
+}
+.hero-place a .icon {
+  align-self: center;
+}
+.place-map {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: var(--gap-xs);
+}
+.place-map a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  min-height: var(--hit-min);
+  color: var(--tint);
+  font: var(--text-label);
+}
+.place-map[hidden],
+.place-map > [hidden] {
+  display: none;
+}
 /* 上へ送ると、名前が静かに薄れる（Safari 26 のスクロール連動アニメーション） */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {

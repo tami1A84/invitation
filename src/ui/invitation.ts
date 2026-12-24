@@ -8,6 +8,7 @@ import { localTimeZone } from '../lib/dates'
 import { eventIcs } from '../lib/ics'
 import { albumOn, countBy, imageOf, stationeryOf, transitionName } from '../lib/invite'
 import { albumCard, pollCard } from './extras'
+import { appleMapsUrl, geoOf } from '../lib/place'
 import type { CalEvent, RsvpStatus } from '../lib/nip52'
 import { answer, deleteInvitation, isPast, shareUrl, state, statusOf } from '../lib/store'
 import { topbar } from './bars'
@@ -114,7 +115,10 @@ export function invitationScreen(
     { class: 'hero' },
     h('p', { class: 'hero-when' }, h('span', {}, line1), h('span', {}, line2)),
     h('h1', { class: 'hero-title' }, ev.title),
-    ev.location ? h('p', { class: 'hero-place' }, ev.location) : null,
+    // 場所を押すと Apple マップ（iPhone では「マップ」）
+    ev.location
+      ? h('p', { class: 'hero-place' }, h('a', { href: appleMapsUrl(ev.location, geoOf(ev)), target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), ev.location))
+      : null,
     tz ? h('p', { class: 'hero-place' }, tz) : null,
   )
   hero.style.setProperty('view-transition-name', transitionName(ev.coord))
