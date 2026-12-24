@@ -5,6 +5,7 @@ import { decode } from 'nostr-tools/nip19'
 import { h, replaceChildren } from './lib/dom'
 import { currentPubkey, signOut } from './lib/keys'
 import { followKeyboard } from './lib/keyboard'
+import { recoverStyles } from './lib/styles'
 import { fetchOne, forget, load, loadExtras, loadGuests, refreshIfStale, start, state, subscribe, unanswered } from './lib/store'
 import { openAccount } from './ui/account'
 import { confirmSheet, homeScreenNotice, transition } from './ui/common'
@@ -151,6 +152,12 @@ const wake = () => {
 }
 document.addEventListener('visibilitychange', wake)
 window.addEventListener('pageshow', wake)
+
+// CSS が当たっていなければ取り直す（デプロイの直後に取得が失敗し、素の画面のまま残ったことがある。2026-12-24）
+if (import.meta.env.PROD) {
+  if (document.readyState === 'complete') recoverStyles()
+  else window.addEventListener('load', () => recoverStyles(), { once: true })
+}
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   void navigator.serviceWorker.register('/sw.js')

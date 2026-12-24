@@ -1,6 +1,6 @@
 // 骨組み（HTML、CSS、JS、アイコン）をキャッシュする（platform.safari）。
 // 骨組みを変えたら CACHE の番号を上げる。リレーとの通信（WebSocket）と外の画像には触らない。
-const CACHE = 'invitation-shell-v2'
+const CACHE = 'invitation-shell-v3'
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/art-192.png', '/icons/icon-512.png', '/icons/art-512.png', '/icons/apple-touch-icon.png']
 
 self.addEventListener('install', (e) => {
@@ -26,8 +26,11 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone()
-          void caches.open(CACHE).then((c) => c.put('/', copy))
+          // 取れた HTML だけを残す（エラーや転送を骨組みにしない）
+          if (res.ok && res.type === 'basic') {
+            const copy = res.clone()
+            void caches.open(CACHE).then((c) => c.put('/', copy))
+          }
           return res
         })
         .catch(() => caches.match('/')),
@@ -35,17 +38,21 @@ self.addEventListener('fetch', (e) => {
     return
   }
   // 名前にハッシュの付いた JS・CSS とアイコンは、キャッシュを先に。
+  // 取れなかったら、端末の HTTP キャッシュを通らずにもう一度だけ取る（デプロイの直後の失敗を残さない）。
+  const keep = url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')
   e.respondWith(
     caches.match(req).then(
       (hit) =>
         hit ||
-        fetch(req).then((res) => {
-          if (res.ok && (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/'))) {
-            const copy = res.clone()
-            void caches.open(CACHE).then((c) => c.put(req, copy))
-          }
-          return res
-        }),
+        fetch(req)
+          .then((res) => (res.ok || !keep ? res : fetch(req, { cache: 'reload' })))
+          .then((res) => {
+            if (res.ok && keep) {
+              const copy = res.clone()
+              void caches.open(CACHE).then((c) => c.put(req, copy))
+            }
+            return res
+          }),
     ),
   )
 })
