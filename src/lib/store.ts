@@ -26,6 +26,7 @@ import {
   type RsvpStatus,
 } from './nip52'
 import { SERVER_LIST_KIND } from './upload'
+import { buildPost } from './post'
 import { buildPhoto, buildPoll, buildVote, FILE_META, parsePhoto, parsePoll, POLL, VOTE, type AlbumPhoto, type Poll } from './extras'
 import type { Uploaded } from './upload'
 import { buildInvitation, draftOf, guestList, isInvitation, stationeryOf, type Guest, type Stationery } from './invite'
@@ -488,4 +489,9 @@ export async function removePhoto(ev: CalEvent, photo: AlbumPhoto) {
   removed.add(photo.id)
   state.photos.set(ev.coord, (state.photos.get(ev.coord) ?? []).filter((p) => p.id !== photo.id))
   emit()
+}
+
+/** 招待状を知らせるポスト（kind:1）。メンションした人の p タグ付き。 */
+export async function postInvitation(message: string, mentions: string[], url: string): Promise<void> {
+  await signAndSendOnly(buildPost(message, mentions, url), writeRelays())
 }
