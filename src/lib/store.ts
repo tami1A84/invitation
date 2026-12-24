@@ -25,6 +25,7 @@ import {
   type Rsvp,
   type RsvpStatus,
 } from './nip52'
+import { SERVER_LIST_KIND } from './upload'
 import { buildInvitation, draftOf, guestList, isInvitation, stationeryOf, type Guest, type Stationery } from './invite'
 
 export interface State {
@@ -269,6 +270,16 @@ function followSet(): Set<string> {
   return followCache.set
 }
 
+/** 写真の送り先の一覧（kind:10063、ご自身のリレーから）。カレンダーと同じ。 */
+export async function serverList(): Promise<Event | null> {
+  const me = state.me
+  if (!me) return null
+  const got = (await query(uniq([...readRelays(), ...writeRelays()]), { kinds: [SERVER_LIST_KIND], authors: [me] }, 4000)).filter(
+    (e) => e.pubkey === me && isValidEvent(e),
+  )
+  return newestOf(got, me, SERVER_LIST_KIND)
+}
+
 /** 招待する人の候補：これまで招いた人（新しい招待状から）、フォローしている人。自分は除く。 */
 export function candidates(): string[] {
   const me = state.me
@@ -323,9 +334,10 @@ export async function saveInvitation(
   links: string[],
   prev?: CalEvent,
   invitees?: string[],
+  image?: string | null,
 ): Promise<CalEvent> {
   if (prev) await ensureLatest(prev)
-  const ev = await signAndSend(buildInvitation(draft, stationery, prev, invitees, undefined, links))
+  const ev = await signAndSend(buildInvitation(draft, stationery, prev, invitees, undefined, links, image))
   return savedFor(ev.id)
 }
 

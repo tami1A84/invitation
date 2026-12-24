@@ -1,7 +1,8 @@
 // 招待状（flow.publish）。中身は NIP-52 の予定（kind:31923・31922）そのもの。カレンダーでも同じ予定として読める。
-// このアプリらしさは2つだけ：便箋（NIP-32 のラベル）と、招待する人（p タグ）。DOM に触れない。
+// このアプリらしさは、便箋（NIP-32 のラベル）と、招待する人（p タグ）。背景の写真は NIP-52 の image タグ。DOM に触れない。
 
 import type { Event, EventTemplate } from 'nostr-tools'
+import { httpsOnly } from './format'
 import {
   buildEvent,
   parseRsvp,
@@ -31,6 +32,11 @@ export function stationeryOf(ev: Pick<CalEvent, 'tags'>): Stationery {
   return (STATIONERY as readonly string[]).includes(v ?? '') ? (v as Stationery) : 'paper'
 }
 
+/** 背景の写真（image タグ、https だけ）。なければ null。 */
+export function imageOf(ev: Pick<CalEvent, 'tags'>): string | null {
+  return httpsOnly(ev.tags.find((t) => t[0] === 'image')?.[1]) ?? null
+}
+
 /** このアプリで作った招待状か（自分の予定のうち、招待状だけを並べるため）。 */
 export function isInvitation(ev: Pick<CalEvent, 'tags'>): boolean {
   return ev.tags.some((t) => t[0] === 'L' && t[1] === LABEL_NS)
@@ -47,7 +53,8 @@ const isLabel = (t: string[]) => (t[0] === 'L' && t[1] === LABEL_NS) || (t[0] ==
 
 /**
  * 招待状のテンプレート。予定はカレンダーと同じ buildEvent で組み（知らないタグは残す）、
- * 便箋のラベルを差し替え、invitees を渡したときは p タグを（残る人のタグはそのまま）、links を渡したときは r タグを差し替える。
+ * 便箋のラベルを差し替え、invitees を渡したときは p タグを（残る人のタグはそのまま）、links を渡したときは r タグを、
+ * image を渡したときは image タグを差し替える（null で外す）。
  */
 export function buildInvitation(
   draft: Draft,
@@ -56,9 +63,15 @@ export function buildInvitation(
   invitees?: string[],
   now?: number,
   links?: string[],
+  image?: string | null,
 ): EventTemplate {
   const t = buildEvent(draft, prev, now)
   let tags = t.tags.filter((x) => !isLabel(x))
+  if (image !== undefined) {
+    tags = tags.filter((x) => x[0] !== 'image')
+    const url = image && httpsOnly(image)
+    if (url) tags.push(['image', url])
+  }
   if (links) tags = [...tags.filter((x) => x[0] !== 'r'), ...links.map((u) => ['r', u])]
   if (invitees) {
     const keep = new Set(invitees)

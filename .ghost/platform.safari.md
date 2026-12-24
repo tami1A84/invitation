@@ -66,7 +66,7 @@ materials:
 ### 配信
 
 - 置き場所は `invitation.atwig.xyz`（Vercel、@twig の `foundation.newapps`）。サーバーの関数は置かない。
-- CSP は `script-src 'self'`、`connect-src 'self' wss: https:`（確認済みアドレスの `/.well-known/nostr.json` を読むため）、`img-src 'self' data: https:`。外から読む画像は、自分とフォローしている人のプロフィールの写真だけ（`foundation.family`、`no-referrer`）。フォントと計測のスクリプトは読み込まない。
+- CSP は `script-src 'self'`、`connect-src 'self' wss: https:`（確認済みアドレスの `/.well-known/nostr.json` を読むため）、`img-src 'self' data: blob: https:`（`blob:` は選んだ写真を描き直して見せるため）。外から読む画像は、自分とフォローしている人のプロフィールの写真と、開いた招待状の背景の写真だけ（`foundation.family`、`no-referrer`）。フォントと計測のスクリプトは読み込まない。
 
 ## Never
 

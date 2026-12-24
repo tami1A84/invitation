@@ -1,11 +1,11 @@
-// 開いた招待状（pattern.invitation）。画面いっぱいの便箋に、日時・名前・場所。その下のガラスの面に主催・説明・リンク・出欠。
+// 開いた招待状（pattern.invitation）。画面いっぱいの便箋に、背景の写真（あれば上いっぱいに）、日時・名前・場所。その下のガラスの面に主催・説明・リンク・出欠。
 // 招かれた人には、下に浮かぶ出欠（参加・未定・不参加）。主催者には、招待する・編集・削除。
 
 import { button, h } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { localTimeZone } from '../lib/dates'
 import { eventIcs } from '../lib/ics'
-import { countBy, stationeryOf, transitionName } from '../lib/invite'
+import { countBy, imageOf, stationeryOf, transitionName } from '../lib/invite'
 import type { CalEvent, RsvpStatus } from '../lib/nip52'
 import { answer, deleteInvitation, isPast, shareUrl, state, statusOf } from '../lib/store'
 import { topbar } from './bars'
@@ -144,9 +144,21 @@ export function invitationScreen(
     ),
     mine ? deleteButton(ev, opts.backHref) : null,
   )
-  return h(
+  // 背景の写真：上いっぱいに置き、下は便箋の地へ溶かす。読めなければ、写真なしの形に戻す
+  const image = imageOf(ev)
+  let photo: HTMLElement | null = null
+  if (image) {
+    const img = h('img', { src: image, alt: '', referrerpolicy: 'no-referrer', decoding: 'async', fetchpriority: 'high' }) as HTMLImageElement
+    photo = h('figure', { class: 'hero-photo', 'aria-hidden': 'true' }, img)
+    img.addEventListener('error', () => {
+      photo!.remove()
+      screen.classList.remove('has-photo')
+    }, { once: true })
+  }
+  const screen = h(
     'div',
-    { class: `screen invitation${!mine && !past ? ' with-dock' : ''}`, 'data-stationery': stationeryOf(ev) },
+    { class: `screen invitation${!mine && !past ? ' with-dock' : ''}${image ? ' has-photo' : ''}`, 'data-stationery': stationeryOf(ev) },
+    photo,
     topbar({
       back: { href: opts.backHref },
       right: [shareButton, mine ? button({ class: 'glass-button capsule', onclick: () => opts.onEdit(ev) }, h('span', {}, '編集')) : null],
@@ -154,6 +166,7 @@ export function invitationScreen(
     main,
     !mine && !past ? rsvpDock(ev, opts.onSignIn) : null,
   )
+  return screen
 }
 
 function deleteButton(ev: CalEvent, backHref: string) {

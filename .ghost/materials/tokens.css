@@ -103,7 +103,7 @@
   --seal-size: 44px;
   --swatch: 36px;               /* 便箋を選ぶ円 */
   --card-min: 11rem;            /* ホームの招待状の高さの下限 */
-  --poster-min: 22rem;          /* 開いた招待状の高さの下限 */
+  --photo-max: 62svh;           /* 背景の写真の高さの上限 */
   --focus-width: 2px;
   --hairline: 0.5px;
   --check-width: 2px;           /* 選んだ便箋の輪 */
