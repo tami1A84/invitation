@@ -1350,3 +1350,16 @@ a.primary {
   object-fit: contain;
   border-radius: var(--radius-control);
 }
+
+/* ── 招待状を知らせるポスト（pattern.people） ─────── */
+.post-text {
+  min-height: calc(var(--hit-min) * 2.5);
+  resize: vertical;
+}
+.post-link {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  font: var(--text-label);
+  color: var(--label-secondary);
+}

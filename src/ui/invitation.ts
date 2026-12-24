@@ -14,7 +14,7 @@ import { topbar } from './bars'
 import { whenLines } from './card'
 import { avatar, confirmSheet, errorSheet, isUserCancel, nameOf } from './common'
 import { ANSWER_LABEL } from './home'
-import { shareInvitation } from './people'
+import { shareMenu } from './people'
 
 const ANSWERS: RsvpStatus[] = ['accepted', 'tentative', 'declined']
 
@@ -106,7 +106,7 @@ export function invitationScreen(
   const [line1, line2] = whenLines(ev)
 
   const shareButton = button({ class: 'glass-button', 'aria-label': '共有' }, icon('share'))
-  shareButton.addEventListener('click', () => void shareInvitation(ev, shareButton))
+  shareButton.addEventListener('click', () => shareMenu(ev, shareButton))
   const notes = [ev.summary, ev.content].filter(Boolean).join('\n\n')
 
   const hero = h(
