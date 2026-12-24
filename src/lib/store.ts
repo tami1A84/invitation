@@ -27,6 +27,7 @@ import {
 } from './nip52'
 import { SERVER_LIST_KIND } from './upload'
 import { buildPost } from './post'
+import type { Geo } from './place'
 import { buildPhoto, buildPoll, buildVote, FILE_META, parsePhoto, parsePoll, POLL, VOTE, type AlbumPhoto, type Poll } from './extras'
 import type { Uploaded } from './upload'
 import { buildInvitation, draftOf, guestList, isInvitation, stationeryOf, type Guest, type Stationery } from './invite'
@@ -349,9 +350,10 @@ export async function saveInvitation(
   invitees?: string[],
   image?: string | null,
   album?: boolean,
+  geo?: Geo | null,
 ): Promise<CalEvent> {
   if (prev) await ensureLatest(prev)
-  const ev = await signAndSend(buildInvitation(draft, stationery, prev, invitees, undefined, links, image, album))
+  const ev = await signAndSend(buildInvitation(draft, stationery, prev, invitees, undefined, links, image, album, geo))
   return savedFor(ev.id)
 }
 

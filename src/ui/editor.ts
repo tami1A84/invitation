@@ -11,6 +11,7 @@ import { authorize, prepareFile, putFile, uploadErrorText, type PreparedFile } f
 import { sign } from '../lib/keys'
 import { createPoll, deletePoll, loadExtras, saveInvitation, serverList, StaleError, state, subscribe } from '../lib/store'
 import { MAX_OPTIONS, type Poll } from '../lib/extras'
+import { appleMapsUrl, geoOf, parseAppleMapsLink, type Geo } from '../lib/place'
 import { avatar, errorSheet, isUserCancel, nameOf, openSheet } from './common'
 import { inviteePicker } from './invitees'
 
@@ -57,6 +58,28 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
   title.value = prev?.title ?? ''
   const place = h('input', { class: 'composer-field', placeholder: '場所', 'aria-label': '場所', autocomplete: 'off', enterkeyhint: 'done' }) as HTMLInputElement
   place.value = prev?.location ?? ''
+  // 場所：Apple マップで「共有」→「コピー」したリンクを貼ると、名前と地図の位置が入る。位置は×か、欄を空にすると外れる
+  let geo: Geo | null = prev ? geoOf(prev) : null
+  const prevGeo = geo
+  const link = h('a', { target: '_blank', rel: 'noopener noreferrer' }) as HTMLAnchorElement
+  const unpin = button({ class: 'round quiet', 'aria-label': '地図の位置を外す', onclick: () => ((geo = null), paintPlace()) }, icon('close'))
+  const mapLink = h('div', { class: 'place-map' }, link, unpin)
+  const paintPlace = () => {
+    const name = place.value.trim()
+    link.href = appleMapsUrl(name, geo)
+    mapLink.hidden = !name && !geo
+    unpin.hidden = !geo
+    replaceChildren(link, icon('pin'), geo ? 'Apple マップで見る' : 'Apple マップで探す')
+  }
+  place.addEventListener('input', () => {
+    const got = parseAppleMapsLink(place.value)
+    if (got) {
+      geo = got.geo
+      place.value = got.name
+    } else if (!place.value.trim()) geo = null
+    paintPlace()
+  })
+  paintPlace()
   const startIn = h('input', { class: 'when', 'aria-label': '開始', type: allDay ? 'date' : 'datetime-local' }) as HTMLInputElement
   const endIn = h('input', { class: 'when', 'aria-label': '終了', type: allDay ? 'date' : 'datetime-local' }) as HTMLInputElement
   const endError = h('p', { class: 'field-error', role: 'alert' })
@@ -305,7 +328,8 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
         }
       }
       const imageChange = image === prevImage && prev ? undefined : image
-      const ev = await saveInvitation(draft, stationery, cleanLinks().map((u) => httpsOnly(u)!), prev, picker.people, imageChange, album)
+      const geoChange = prev && geo === prevGeo ? undefined : geo
+      const ev = await saveInvitation(draft, stationery, cleanLinks().map((u) => httpsOnly(u)!), prev, picker.people, imageChange, album, geoChange)
       s.close()
       opts.onSaved(ev)
       // 投票は招待状のあとに（招待状の座標を入れるため）。届かなければ、編集から作り直せる
@@ -334,6 +358,7 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
       title,
       h('div', { class: 'composer-when' }, h('label', { class: 'row' }, h('span', {}, '開始'), startIn), h('label', { class: 'row' }, h('span', {}, '終了'), endIn), endError),
       place,
+      mapLink,
     ),
     h('section', { class: 'glass-card centered' }, avatar(me), h('p', { class: 'host-line' }, `主催：${nameOf(me)}`), notesSlot),
     h('section', { class: 'glass-card' }, h('h2', { class: 'block-title' }, icon('person'), '招待する人'), picker.el),

@@ -3,6 +3,7 @@
 
 import type { Event, EventTemplate } from 'nostr-tools'
 import { httpsOnly } from './format'
+import { geohashEncode, type Geo } from './place'
 import {
   buildEvent,
   parseRsvp,
@@ -70,10 +71,19 @@ export function buildInvitation(
   links?: string[],
   image?: string | null,
   album?: boolean,
+  geo?: Geo | null,
 ): EventTemplate {
   const t = buildEvent(draft, prev, now)
   const withAlbum = album ?? (prev ? albumOn(prev) : false)
   let tags = t.tags.filter((x) => !isLabel(x))
+  // 地図の位置：geo を渡したときは g タグを差し替える（null で外す）。場所の名前を消したら、位置も外す
+  if (geo !== undefined || !draft.location.trim()) {
+    tags = tags.filter((x) => x[0] !== 'g')
+    if (geo && draft.location.trim()) {
+      const hash = geohashEncode(geo, 9)
+      for (const n of [9, 7, 5]) tags.push(['g', hash.slice(0, n)])
+    }
+  }
   if (image !== undefined) {
     tags = tags.filter((x) => x[0] !== 'image')
     const url = image && httpsOnly(image)
