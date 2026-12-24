@@ -21,16 +21,16 @@ export function openAccount(onSignOut: () => void) {
   idRow.addEventListener('click', () => void copyNear(idRow, id))
 
   const backup = button({ class: 'secondary' }, 'バックアップを保存')
-  backup.addEventListener('click', async () => {
+  backup.addEventListener('click', () => {
     const info = backupCurrent()
     if (!info) return errorSheet('保存できませんでした。もう一度お試しください。')
     const name = `invitation-backup-${shortNpub(info.pubkey).replace('…', '-')}.json`
     const blob = new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' })
     const file = new File([blob], name, { type: 'application/json' })
     try {
-      await saveFile(file)
-    } catch (e) {
-      if ((e as { name?: string })?.name !== 'AbortError') errorSheet('保存できませんでした。もう一度お試しください。')
+      saveFile(file)
+    } catch {
+      errorSheet('保存できませんでした。もう一度お試しください。')
     }
   })
 
