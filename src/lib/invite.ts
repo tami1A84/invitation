@@ -28,8 +28,13 @@ export const STATIONERY_LABEL: Record<Stationery, string> = {
 }
 
 export function stationeryOf(ev: Pick<CalEvent, 'tags'>): Stationery {
-  const v = ev.tags.find((t) => t[0] === 'l' && t[2] === LABEL_NS)?.[1]
-  return (STATIONERY as readonly string[]).includes(v ?? '') ? (v as Stationery) : 'paper'
+  const v = ev.tags.find((t) => t[0] === 'l' && t[2] === LABEL_NS && (STATIONERY as readonly string[]).includes(t[1] ?? ''))?.[1]
+  return (v as Stationery) ?? 'paper'
+}
+
+/** 共有アルバムがあるか（主催者が作ったときだけ、ゲストが写真を足せる）。ラベル `album`。 */
+export function albumOn(ev: Pick<CalEvent, 'tags'>): boolean {
+  return ev.tags.some((t) => t[0] === 'l' && t[1] === 'album' && t[2] === LABEL_NS)
 }
 
 /** 背景の写真（image タグ、https だけ）。なければ null。 */
@@ -54,7 +59,7 @@ const isLabel = (t: string[]) => (t[0] === 'L' && t[1] === LABEL_NS) || (t[0] ==
 /**
  * 招待状のテンプレート。予定はカレンダーと同じ buildEvent で組み（知らないタグは残す）、
  * 便箋のラベルを差し替え、invitees を渡したときは p タグを（残る人のタグはそのまま）、links を渡したときは r タグを、
- * image を渡したときは image タグを差し替える（null で外す）。
+ * image を渡したときは image タグを差し替える（null で外す）。album を渡さなければ、アルバムのラベルは前の版のまま。
  */
 export function buildInvitation(
   draft: Draft,
@@ -64,8 +69,10 @@ export function buildInvitation(
   now?: number,
   links?: string[],
   image?: string | null,
+  album?: boolean,
 ): EventTemplate {
   const t = buildEvent(draft, prev, now)
+  const withAlbum = album ?? (prev ? albumOn(prev) : false)
   let tags = t.tags.filter((x) => !isLabel(x))
   if (image !== undefined) {
     tags = tags.filter((x) => x[0] !== 'image')
@@ -84,6 +91,7 @@ export function buildInvitation(
     ]
   }
   tags.push(['L', LABEL_NS], ['l', stationery, LABEL_NS])
+  if (withAlbum) tags.push(['l', 'album', LABEL_NS])
   return { ...t, tags }
 }
 

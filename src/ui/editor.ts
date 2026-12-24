@@ -6,11 +6,12 @@ import { addDaysUTC, dayStart, fromLocalInput, keyOf, localTimeZone, parseKey, t
 import { httpsOnly } from '../lib/format'
 import { icon } from '../lib/icons'
 import type { CalEvent, Draft } from '../lib/nip52'
-import { imageOf, STATIONERY, STATIONERY_LABEL, stationeryOf, type Stationery } from '../lib/invite'
+import { albumOn, imageOf, STATIONERY, STATIONERY_LABEL, stationeryOf, type Stationery } from '../lib/invite'
 import { authorize, prepareFile, putFile, uploadErrorText, type PreparedFile } from '../lib/upload'
 import { sign } from '../lib/keys'
-import { saveInvitation, serverList, StaleError, state } from '../lib/store'
-import { avatar, isUserCancel, nameOf, openSheet } from './common'
+import { createPoll, deletePoll, loadExtras, saveInvitation, serverList, StaleError, state, subscribe } from '../lib/store'
+import { MAX_OPTIONS, type Poll } from '../lib/extras'
+import { avatar, errorSheet, isUserCancel, nameOf, openSheet } from './common'
 import { inviteePicker } from './invitees'
 
 export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => void }) {
@@ -157,6 +158,77 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
     linkList.querySelector<HTMLInputElement>('li:last-child input')?.focus()
   })
 
+  // 共有アルバム：作ると、招待状にアルバムが出て、ゲストも写真を足せる（ラベル album）
+  let album = prev ? albumOn(prev) : false
+  const albumSlot = h('div', { class: 'feature-slot' })
+  const paintAlbum = () =>
+    replaceChildren(
+      albumSlot,
+      album
+        ? h('div', { class: 'feature-on' }, h('span', {}, 'ゲストも写真を足せます'), button({ class: 'round quiet', 'aria-label': 'アルバムをやめる', onclick: () => ((album = false), paintAlbum()) }, icon('close')))
+        : button({ class: 'pill', onclick: () => ((album = true), paintAlbum()) }, 'アルバムを作成'),
+    )
+  paintAlbum()
+
+  // 投票（NIP-88）：あとから中身は変えられない（答えが選択肢を指すため）。外して作り直す
+  const dropped = new Set<string>()
+  const existing = (): Poll[] => (prev ? (state.polls.get(prev.coord) ?? []).filter((p) => !dropped.has(p.id)) : [])
+  let draftPoll: { question: string; options: string[]; multiple: boolean } | null = null
+  const pollSlot = h('div', { class: 'feature-slot' })
+  const pollError = h('p', { class: 'field-error', role: 'alert' })
+  const paintPoll = () => {
+    const shown = existing().map((p) =>
+      h(
+        'div',
+        { class: 'poll-summary' },
+        h('div', {}, h('p', { class: 'poll-question' }, p.question), h('p', { class: 'poll-meta' }, p.options.map((o) => o.label).join('・'))),
+        button({ class: 'round quiet', 'aria-label': '投票を削除', onclick: () => (dropped.add(p.id), paintPoll()) }, icon('close')),
+      ),
+    )
+    let form: HTMLElement | null = null
+    if (draftPoll) {
+      const d = draftPoll
+      const q = h('input', { class: 'composer-field', placeholder: '質問', 'aria-label': '質問', autocomplete: 'off', value: d.question }) as HTMLInputElement
+      q.addEventListener('input', () => ((d.question = q.value), check()))
+      const opts = d.options.map((v, i) => {
+        const input = h('input', { class: 'composer-field', placeholder: `選択肢 ${i + 1}`, 'aria-label': `選択肢 ${i + 1}`, autocomplete: 'off', value: v }) as HTMLInputElement
+        input.addEventListener('input', () => ((d.options[i] = input.value), check()))
+        return input
+      })
+      const more = d.options.length < MAX_OPTIONS ? button({ class: 'pill quiet-pill', onclick: () => (d.options.push(''), paintPoll(), pollSlot.querySelector<HTMLInputElement>('.poll-form input:nth-last-of-type(1)')?.focus()) }, '選択肢を追加') : null
+      const multi = h('input', { type: 'checkbox', switch: '', class: 'toggle', 'aria-label': '複数選べる' }) as HTMLInputElement
+      multi.checked = d.multiple
+      multi.addEventListener('change', () => (d.multiple = multi.checked))
+      form = h(
+        'div',
+        { class: 'poll-form' },
+        h('div', { class: 'poll-form-head' }, q, button({ class: 'round quiet', 'aria-label': '投票をやめる', onclick: () => ((draftPoll = null), paintPoll(), check()) }, icon('close'))),
+        ...opts,
+        more,
+        h('label', { class: 'row' }, h('span', {}, '複数選べる'), multi),
+      )
+    }
+    replaceChildren(
+      pollSlot,
+      shown,
+      form,
+      draftPoll ? null : button({ class: 'pill', onclick: () => ((draftPoll = { question: '', options: ['', ''], multiple: false }), paintPoll(), pollSlot.querySelector<HTMLInputElement>('input')?.focus(), check()) }, '投票を追加'),
+      pollError,
+    )
+  }
+  paintPoll()
+  if (prev) {
+    // 読み終えた投票が変わったときだけ描き直す（書いている途中の欄を消さない）
+    let seen = ''
+    const off = subscribe(() => {
+      const key = (state.polls.get(prev.coord) ?? []).map((p) => p.id).join()
+      if (key !== seen) (seen = key, paintPoll())
+    })
+    void s.closed.then(() => off())
+    if (!state.polls.has(prev.coord)) void loadExtras(prev)
+  }
+  const pollReady = () => !draftPoll || (!!draftPoll.question.trim() && draftPoll.options.filter((o) => o.trim()).length >= 2)
+
   // 招待する人：選んだ人は p タグになり、その人の「カレンダー」に出席依頼として届く
   const picker = inviteePicker((prev?.participants ?? []).map((p) => p.pubkey).filter((p) => p !== prev?.pubkey))
 
@@ -166,7 +238,8 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
   const check = () => {
     endError.textContent = valid() ? '' : '終了は開始のあとにしてください。'
     linkError.textContent = linksOk() ? '' : 'リンクは https で始まるものだけ使えます。'
-    save.disabled = !title.value.trim() || !valid() || !linksOk()
+    pollError.textContent = pollReady() ? '' : '質問と、選択肢を2つ以上入れてください。'
+    save.disabled = !title.value.trim() || !valid() || !linksOk() || !pollReady()
   }
   const paint = () => {
     startIn.value = allDay ? startDate : toLocalInput(start)
@@ -232,9 +305,16 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
         }
       }
       const imageChange = image === prevImage && prev ? undefined : image
-      const ev = await saveInvitation(draft, stationery, cleanLinks().map((u) => httpsOnly(u)!), prev, picker.people, imageChange)
+      const ev = await saveInvitation(draft, stationery, cleanLinks().map((u) => httpsOnly(u)!), prev, picker.people, imageChange, album)
       s.close()
       opts.onSaved(ev)
+      // 投票は招待状のあとに（招待状の座標を入れるため）。届かなければ、編集から作り直せる
+      try {
+        for (const p of prev ? (state.polls.get(prev.coord) ?? []).filter((p) => dropped.has(p.id)) : []) await deletePoll(ev, p)
+        if (draftPoll) await createPoll(ev, draftPoll.question, draftPoll.options.filter((o) => o.trim()), draftPoll.multiple)
+      } catch (e) {
+        if (!isUserCancel(e)) errorSheet('投票を送れませんでした。編集から、もう一度お試しください。')
+      }
     } catch (e) {
       const up = (e as { upload?: unknown }).upload
       if (up) error.textContent = uploadErrorText(up)
@@ -257,8 +337,10 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
     ),
     h('section', { class: 'glass-card centered' }, avatar(me), h('p', { class: 'host-line' }, `主催：${nameOf(me)}`), notesSlot),
     h('section', { class: 'glass-card' }, h('h2', { class: 'block-title' }, icon('person'), '招待する人'), picker.el),
+    h('section', { class: 'glass-card centered' }, h('h2', { class: 'block-title' }, icon('album'), '共有アルバム'), albumSlot),
+    h('section', { class: 'glass-card centered' }, h('h2', { class: 'block-title' }, icon('poll'), '投票'), pollSlot),
     h('section', { class: 'glass-card centered' }, h('h2', { class: 'block-title' }, icon('link'), 'リンク'), linkList, linkError, addLink),
-    h('p', { class: 'footnote' }, '招待状と、招待した人は公開されます。'),
+    h('p', { class: 'footnote' }, '招待状に載せたものは、すべて公開されます。'),
   )
   paintLinks()
   paint()

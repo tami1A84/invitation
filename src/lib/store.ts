@@ -26,6 +26,8 @@ import {
   type RsvpStatus,
 } from './nip52'
 import { SERVER_LIST_KIND } from './upload'
+import { buildPhoto, buildPoll, buildVote, FILE_META, parsePhoto, parsePoll, POLL, VOTE, type AlbumPhoto, type Poll } from './extras'
+import type { Uploaded } from './upload'
 import { buildInvitation, draftOf, guestList, isInvitation, stationeryOf, type Guest, type Stationery } from './invite'
 
 export interface State {
@@ -41,6 +43,10 @@ export interface State {
   /** 招待状ごとの出欠（読んだときだけ） */
   guests: Map<string, Guest[]>
   names: Map<string, Profile>
+  /** 招待状ごとの投票と、アルバムの写真（開いたときだけ読む） */
+  polls: Map<string, Poll[]>
+  votes: Map<string, Event[]>
+  photos: Map<string, AlbumPhoto[]>
   loaded: boolean
 }
 
@@ -54,6 +60,9 @@ export const state: State = {
   rsvps: new Map(),
   guests: new Map(),
   names: new Map(),
+  polls: new Map(),
+  votes: new Map(),
+  photos: new Map(),
   loaded: false,
 }
 
@@ -115,6 +124,9 @@ export function forget(pk: string) {
   state.rsvps.clear()
   state.guests.clear()
   state.names.clear()
+  state.polls.clear()
+  state.votes.clear()
+  state.photos.clear()
   opened.clear()
   raw = []
 }
@@ -335,9 +347,10 @@ export async function saveInvitation(
   prev?: CalEvent,
   invitees?: string[],
   image?: string | null,
+  album?: boolean,
 ): Promise<CalEvent> {
   if (prev) await ensureLatest(prev)
-  const ev = await signAndSend(buildInvitation(draft, stationery, prev, invitees, undefined, links, image))
+  const ev = await signAndSend(buildInvitation(draft, stationery, prev, invitees, undefined, links, image, album))
   return savedFor(ev.id)
 }
 
@@ -387,3 +400,92 @@ export async function loadGuests(ev: CalEvent) {
   void loadNames()
 }
 
+
+// ── 共有アルバムと投票（flow.publish）。招待状と同じく公開 ──
+
+function extrasRelays(ev: CalEvent): string[] {
+  return uniq([...(hintsFor.get(ev.coord) ?? []), ...readRelays()]).slice(0, 14)
+}
+
+/** 投票と答え、アルバムの写真を読む。作者自身の kind:5 で消されたものは出さない。 */
+export async function loadExtras(ev: CalEvent) {
+  const relays = extrasRelays(ev)
+  const [polls, photos] = await Promise.all([
+    query(relays, { kinds: [POLL], authors: [ev.pubkey], '#a': [ev.coord], limit: 20 }, 5000),
+    query(relays, { kinds: [FILE_META], '#a': [ev.coord], limit: 300 }, 5000),
+  ])
+  const p = polls.filter(isValidEvent).map((e) => parsePoll(e, ev.coord)).filter((x): x is Poll => !!x && x.pubkey === ev.pubkey)
+  const ph = photos.filter(isValidEvent).map((e) => parsePhoto(e, ev.coord)).filter((x): x is AlbumPhoto => !!x)
+  const ids = [...p.map((x) => x.id), ...ph.map((x) => x.id)]
+  const [votes, dels] = ids.length
+    ? await Promise.all([
+        p.length ? query(uniq([...relays, ...p.flatMap((x) => x.relays)]).slice(0, 16), { kinds: [VOTE], '#e': p.map((x) => x.id), limit: 1000 }, 5000) : [],
+        query(relays, { kinds: [DELETION], '#e': ids, limit: 500 }, 4000),
+      ])
+    : [[], []]
+  const gone = new Set<string>()
+  const author = new Map([...p, ...ph].map((x) => [x.id, x.pubkey]))
+  for (const d of dels.filter(isValidEvent)) for (const t of d.tags) if (t[0] === 'e' && author.get(t[1] ?? '') === d.pubkey) gone.add(t[1]!)
+  const keep = <T extends { id: string }>(xs: T[], local: T[] = []) => uniqById([...xs, ...local]).filter((x) => !gone.has(x.id) && !removed.has(x.id))
+  state.polls.set(ev.coord, keep(p, state.polls.get(ev.coord)).sort((a, b) => a.created_at - b.created_at))
+  state.photos.set(ev.coord, keep(ph, state.photos.get(ev.coord)))
+  for (const poll of state.polls.get(ev.coord)!) {
+    const mine = (state.votes.get(poll.id) ?? []).filter((v) => v.pubkey === state.me)
+    state.votes.set(poll.id, uniqById([...votes.filter((v) => isValidEvent(v) && v.tags.some((t) => t[0] === 'e' && t[1] === poll.id)), ...mine]))
+  }
+  emit()
+}
+/** この端末で消したもの（リレーがまだ消していなくても出さない） */
+const removed = new Set<string>()
+function uniqById<T extends { id: string }>(xs: T[]): T[] {
+  const seen = new Set<string>()
+  return xs.filter((x) => !seen.has(x.id) && (seen.add(x.id), true))
+}
+
+async function signAndSendOnly(template: Parameters<typeof sign>[0], relays: string[]): Promise<Event> {
+  const ev = await sign(template)
+  const ok = await publish(relays, ev)
+  if (!ok.length) throw new Error('not delivered')
+  return ev
+}
+
+function deletionOf(e: { id: string }, kind: number) {
+  return { kind: DELETION, created_at: Math.floor(Date.now() / 1000), content: '', tags: [['e', e.id], ['k', String(kind)]] }
+}
+
+/** 投票を作る（主催者だけ。招待状を保存したあとに）。 */
+export async function createPoll(ev: CalEvent, question: string, labels: string[], multiple: boolean): Promise<Poll> {
+  const sent = await signAndSendOnly(buildPoll(question, labels, multiple, ev.coord, writeRelays()), writeRelays())
+  const poll = parsePoll(sent, ev.coord)!
+  state.polls.set(ev.coord, [...(state.polls.get(ev.coord) ?? []), poll])
+  emit()
+  return poll
+}
+
+export async function deletePoll(ev: CalEvent, poll: Poll) {
+  await signAndSendOnly(deletionOf(poll, POLL), uniq([...writeRelays(), ...poll.relays]))
+  removed.add(poll.id)
+  state.polls.set(ev.coord, (state.polls.get(ev.coord) ?? []).filter((p) => p.id !== poll.id))
+  emit()
+}
+
+export async function vote(poll: Poll, optionIds: string[]) {
+  const sent = await signAndSendOnly(buildVote(poll, optionIds), uniq([...poll.relays, ...writeRelays()]).slice(0, 12))
+  state.votes.set(poll.id, [...(state.votes.get(poll.id) ?? []), sent])
+  emit()
+}
+
+export async function addPhoto(ev: CalEvent, up: Uploaded): Promise<AlbumPhoto> {
+  const sent = await signAndSendOnly(buildPhoto(up, ev.coord), uniq([...writeRelays(), ...extrasRelays(ev).slice(0, 4)]))
+  const photo = parsePhoto(sent, ev.coord)!
+  state.photos.set(ev.coord, [photo, ...(state.photos.get(ev.coord) ?? [])])
+  emit()
+  return photo
+}
+
+export async function removePhoto(ev: CalEvent, photo: AlbumPhoto) {
+  await signAndSendOnly(deletionOf(photo, FILE_META), uniq([...writeRelays(), ...extrasRelays(ev).slice(0, 4)]))
+  removed.add(photo.id)
+  state.photos.set(ev.coord, (state.photos.get(ev.coord) ?? []).filter((p) => p.id !== photo.id))
+  emit()
+}

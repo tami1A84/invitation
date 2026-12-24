@@ -5,7 +5,7 @@ import { decode } from 'nostr-tools/nip19'
 import { h, replaceChildren } from './lib/dom'
 import { currentPubkey, signOut } from './lib/keys'
 import { followKeyboard } from './lib/keyboard'
-import { fetchOne, forget, load, loadGuests, refreshIfStale, start, state, subscribe, unanswered } from './lib/store'
+import { fetchOne, forget, load, loadExtras, loadGuests, refreshIfStale, start, state, subscribe, unanswered } from './lib/store'
 import { openAccount } from './ui/account'
 import { confirmSheet, homeScreenNotice, transition } from './ui/common'
 import { openEditor } from './ui/editor'
@@ -68,6 +68,7 @@ function render(opts: { fresh?: boolean } = {}) {
     if (ev && !guestsLoaded.has(ev.coord)) {
       guestsLoaded.add(ev.coord)
       void loadGuests(ev)
+      void loadExtras(ev)
     }
     screen = invitationScreen(ev, {
       backHref: '#/',
