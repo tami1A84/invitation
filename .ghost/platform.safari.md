@@ -2,6 +2,8 @@
 for: HTMLのhead、マニフェスト、アプリアイコン、ビューポート、スクロール、入力欄、ストレージ、オフライン、バッジ、共有、.ics、View Transitions、配信の設定。
 materials:
   - .ghost/materials/app-icon-source.jpg
+  - .ghost/materials/app-icon-square.jpg
+  - .ghost/materials/app-icon-maskable.jpg
   - index.html
   - public/manifest.webmanifest
   - public/sw.js
@@ -36,10 +38,13 @@ materials:
 
 - 高さは `100dvh` と `env(safe-area-inset-*)`。`100vh` は使わない。
 - スクロールするのは文書（`body`）。書く画面は全画面の `<dialog>` で、その中がスクロールする。
-- 画面の外の招待状は `content-visibility: auto` と `contain-intrinsic-size`。
 - 押せる要素は `-webkit-tap-highlight-color: transparent` と `touch-action: manipulation`。
 - 日付と時刻は `<input type="datetime-local">`（終日の招待状を直すときだけ `date`）。自前のピッカーを作らない。
 - 書く画面の名前は `field-sizing: content` で伸ばす。使えない Safari では入力ごとに高さを合わせる。
+- 書く画面（全画面の `<dialog>`）は高さを `visualViewport` に合わせない。キーボードが出ても便箋の地が下まで続き、下の余白に `--kb` を足す（高さを合わせると、iPhone でキーボードの上に紺の帯が出たため、2026-12-24）。
+- 押せるもの（ボタン、招待状の面）は、長押しで文字を選ばせず、リンクのプレビューも出さない（`user-select: none`、`-webkit-touch-callout: none`）。
+- 引っぱって跳ねたときに見える地は、開いた招待状なら便箋の色（`html[data-stationery]`）。
+- 画面の外の招待状に `content-visibility` を付けない（影が四角く切れたため）。
 - シートとキーボードは共通部品 `src/lib/keyboard.ts`（`foundation.family`）。
 - 新しい CSS の機能（スクロール連動、`backdrop-filter`）は `@supports` で囲み、使えない Safari でも中身は同じに見せる。
 - ぼかし（`backdrop-filter`）は、地の色が変わらない画面の、浮いて押せるものだけ。書く画面とガラスの面には使わない（便箋を変えたときに古い色が残るため）。
@@ -58,7 +63,7 @@ materials:
 ### 配信
 
 - 置き場所は `invitation.atwig.xyz`（Vercel、@twig の `foundation.newapps`）。サーバーの関数は置かない。
-- CSP は `script-src 'self'`、`connect-src 'self' wss:`、`img-src 'self' data: https:`。外から読む画像は、自分とフォローしている人のプロフィールの写真だけ（`foundation.family`、`no-referrer`）。フォントと計測のスクリプトは読み込まない。
+- CSP は `script-src 'self'`、`connect-src 'self' wss: https:`（確認済みアドレスの `/.well-known/nostr.json` を読むため）、`img-src 'self' data: https:`。外から読む画像は、自分とフォローしている人のプロフィールの写真だけ（`foundation.family`、`no-referrer`）。フォントと計測のスクリプトは読み込まない。
 
 ## Never
 

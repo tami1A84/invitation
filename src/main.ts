@@ -43,7 +43,10 @@ function add() {
 
 function render(opts: { fresh?: boolean } = {}) {
   // サインインの前に見せるのは、リンクで開いた招待状だけ（オーナーの決定、2026-12-22）
-  if (!state.me && route().name !== 'invitation') return void signinScreen(begin)
+  if (!state.me && route().name !== 'invitation') {
+    delete document.documentElement.dataset.stationery
+    return void signinScreen(begin)
+  }
   if (document.querySelector('dialog[open]')) return void (pendingRender = true)
   const r = route()
   const routeKey = location.hash || '#/'
@@ -92,6 +95,10 @@ function render(opts: { fresh?: boolean } = {}) {
   }
 
   replaceChildren(app, screen, r.name === 'home' ? homeScreenNotice() : null)
+  // 引っぱって跳ねたときに見える地も、開いた招待状の便箋の色にする
+  const st = screen.getAttribute('data-stationery')
+  if (st) document.documentElement.dataset.stationery = st
+  else delete document.documentElement.dataset.stationery
   if (fresh) window.scrollTo(0, 0)
   else window.scrollTo(0, y)
 
@@ -120,6 +127,7 @@ async function onSignOut() {
   fetched.clear()
   guestsLoaded.clear()
   location.hash = '#/'
+  delete document.documentElement.dataset.stationery
   signinScreen(begin)
 }
 
