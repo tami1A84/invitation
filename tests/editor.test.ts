@@ -48,6 +48,6 @@ describe('書く画面', () => {
     expect(d.querySelector('.picker .field-error')?.textContent).toBe('ご自身は入れられません。')
     d.querySelector<HTMLButtonElement>('.chosen .round')!.click()
     expect(d.querySelectorAll('.chosen .person-row').length).toBe(0)
-    expect(d.querySelector('.footnote')?.textContent).toBe('招待状と、招待した人は公開されます。')
+    expect(d.querySelector('.footnote')?.textContent).toBe('招待状に載せたものは、すべて公開されます。')
   })
 })

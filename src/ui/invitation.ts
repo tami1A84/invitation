@@ -1,11 +1,13 @@
-// 開いた招待状（pattern.invitation）。画面いっぱいの便箋に、背景の写真（あれば上いっぱいに）、日時・名前・場所。その下のガラスの面に主催・説明・リンク・出欠。
+// 開いた招待状（pattern.invitation）。画面いっぱいの便箋に、背景の写真（あれば上いっぱいに）、日時・名前・場所。
+// その下のガラスの面に主催・説明、共有アルバム、投票、リンク、出欠。
 // 招かれた人には、下に浮かぶ出欠（参加・未定・不参加）。主催者には、招待する・編集・削除。
 
 import { button, h } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { localTimeZone } from '../lib/dates'
 import { eventIcs } from '../lib/ics'
-import { countBy, imageOf, stationeryOf, transitionName } from '../lib/invite'
+import { albumOn, countBy, imageOf, stationeryOf, transitionName } from '../lib/invite'
+import { albumCard, pollCard } from './extras'
 import type { CalEvent, RsvpStatus } from '../lib/nip52'
 import { answer, deleteInvitation, isPast, shareUrl, state, statusOf } from '../lib/store'
 import { topbar } from './bars'
@@ -128,6 +130,8 @@ export function invitationScreen(
       h('p', { class: 'host-line' }, `主催：${nameOf(ev.pubkey)}`),
       notes ? h('p', { class: 'notes' }, notes) : null,
     ),
+    albumOn(ev) ? albumCard(ev, opts.onSignIn) : null,
+    ...(state.polls.get(ev.coord) ?? []).map((p) => pollCard(p, opts.onSignIn)),
     ev.links.length
       ? h(
           'section',
