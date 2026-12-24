@@ -736,9 +736,34 @@ a.primary {
   align-content: end;
   justify-items: center;
   gap: var(--gap-sm);
-  min-height: var(--poster-min);
-  padding: var(--gap-xl) var(--gap-sm);
+  /* 写真がないときは、上の余白を大きく空けない（オーナーの指摘、2026-12-24） */
+  padding: calc(var(--gap-xl) * 1.5) var(--gap-sm) var(--gap-xl);
   text-align: center;
+}
+/* 背景の写真：上いっぱい、ステータスバーと上部のバーの下まで。下は便箋の地へ溶かす */
+.hero-photo {
+  height: min(var(--photo-max), 125vw);
+  margin: 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+.hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.invitation.has-photo .topbar {
+  position: fixed;
+  inset: 0 0 auto 0;
+}
+.invitation.has-photo .hero {
+  padding-top: var(--gap-sm);
+}
+/* 写真の上のボタンは、便箋のガラスを濃くして、明るい写真でも暗い写真でも読めるように */
+.invitation.has-photo .topbar .glass-button,
+.composer .photo .glass-button {
+  --glass-fill: color-mix(in srgb, var(--glass-fallback) 78%, transparent);
 }
 .hero-when {
   display: grid;
@@ -987,7 +1012,48 @@ a.primary {
 .composer-hero {
   display: grid;
   place-items: center;
-  min-height: calc(var(--poster-min) * 0.4);
+  gap: var(--gap-md);
+  padding-block: var(--gap-md);
+}
+.photo-slot {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+/* 書く画面の写真：開いた招待状と同じ切り抜き（縦長）を、角丸の面で見せる */
+.composer .photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: var(--photo-max);
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 0 0 var(--hairline) var(--separator);
+}
+.composer .photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-tools {
+  position: absolute;
+  inset: auto var(--gap-md) var(--gap-md) var(--gap-md);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.glass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  padding: 0 var(--gap-lg);
+}
+.photo-tools .glass-pill {
+  background: color-mix(in srgb, var(--glass-fallback) 78%, transparent);
+  color: var(--label);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 .swatches {
   gap: var(--gap-md);

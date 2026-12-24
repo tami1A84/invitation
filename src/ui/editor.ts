@@ -1,13 +1,15 @@
 // 新しい招待状・招待状を編集（pattern.editor）。画面いっぱいの便箋の上に、招待状そのものを書く。
-// 上に便箋、ガラスの面にタイトル・日時・場所、主催と説明、リンク。日付と時刻は Safari の入力欄（OSのホイール）。
+// 上に背景の写真と便箋、ガラスの面にタイトル・日時・場所、主催と説明、リンク。日付と時刻は Safari の入力欄（OSのホイール）。
 
 import { button, h, replaceChildren } from '../lib/dom'
 import { addDaysUTC, dayStart, fromLocalInput, keyOf, localTimeZone, parseKey, toLocalInput } from '../lib/dates'
 import { httpsOnly } from '../lib/format'
 import { icon } from '../lib/icons'
 import type { CalEvent, Draft } from '../lib/nip52'
-import { STATIONERY, STATIONERY_LABEL, stationeryOf, type Stationery } from '../lib/invite'
-import { saveInvitation, StaleError, state } from '../lib/store'
+import { imageOf, STATIONERY, STATIONERY_LABEL, stationeryOf, type Stationery } from '../lib/invite'
+import { authorize, prepareFile, putFile, uploadErrorText, type PreparedFile } from '../lib/upload'
+import { sign } from '../lib/keys'
+import { saveInvitation, serverList, StaleError, state } from '../lib/store'
 import { avatar, isUserCancel, nameOf, openSheet } from './common'
 import { inviteePicker } from './invitees'
 
@@ -73,6 +75,51 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
       return input
     }),
   )
+
+  // 背景の写真：選んだら描き直して位置情報を消し、作成・完了を押したときに Blossom へ送る（公開）
+  const prevImage = prev ? imageOf(prev) : null
+  let image: string | null = prevImage
+  let chosen: PreparedFile | null = null
+  let preview: string | null = null
+  const photoInput = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true' }) as HTMLInputElement
+  const photoError = h('p', { class: 'field-error', role: 'alert' })
+  const photoSlot = h('div', { class: 'photo-slot' })
+  const paintPhoto = () => {
+    const src = preview ?? image
+    if (!src) {
+      replaceChildren(photoSlot, button({ class: 'pill glass-pill', onclick: () => photoInput.click() }, icon('photo'), '写真を追加'))
+      return
+    }
+    const change = button({ class: 'pill glass-pill', onclick: () => photoInput.click() }, '写真を変更')
+    const remove = button({ class: 'glass-button', 'aria-label': '写真を外す' }, icon('close'))
+    remove.addEventListener('click', () => {
+      chosen = null
+      if (preview) URL.revokeObjectURL(preview)
+      preview = null
+      image = null
+      paintPhoto()
+    })
+    replaceChildren(
+      photoSlot,
+      h('figure', { class: 'photo' }, h('img', { src, alt: '', referrerpolicy: 'no-referrer', decoding: 'async' }), h('div', { class: 'photo-tools' }, change, remove)),
+    )
+  }
+  photoInput.addEventListener('change', async () => {
+    photoError.textContent = ''
+    const f = photoInput.files?.[0]
+    photoInput.value = ''
+    if (!f) return
+    try {
+      chosen = await prepareFile(f)
+      if (preview) URL.revokeObjectURL(preview)
+      preview = URL.createObjectURL(chosen.blob)
+    } catch (e) {
+      photoError.textContent = uploadErrorText(e)
+    }
+    paintPhoto()
+  })
+  void s.closed.then(() => preview && URL.revokeObjectURL(preview))
+  paintPhoto()
 
   // 説明：押したら入力欄が開く（すでにあれば開いたまま）
   const notes = h('textarea', { class: 'composer-notes', placeholder: '説明', 'aria-label': '説明', rows: '3' }) as HTMLTextAreaElement
@@ -174,11 +221,24 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
     }
     save.disabled = true
     try {
-      const ev = await saveInvitation(draft, stationery, cleanLinks().map((u) => httpsOnly(u)!), prev, picker.people)
+      // 写真：署名を先に（押した処理の中で Face ID が出る）、それから送る。送れたら覚え、やり直しで送り直さない
+      if (chosen) {
+        const auth = await authorize(chosen, { sign })
+        try {
+          image = (await putFile(chosen, auth, { sign, serverList })).url
+          chosen = null
+        } catch (e) {
+          throw Object.assign(new Error('upload'), { upload: e })
+        }
+      }
+      const imageChange = image === prevImage && prev ? undefined : image
+      const ev = await saveInvitation(draft, stationery, cleanLinks().map((u) => httpsOnly(u)!), prev, picker.people, imageChange)
       s.close()
       opts.onSaved(ev)
     } catch (e) {
-      if (e instanceof StaleError) error.textContent = 'ほかの場所で変更されています。開き直してください。'
+      const up = (e as { upload?: unknown }).upload
+      if (up) error.textContent = uploadErrorText(up)
+      else if (e instanceof StaleError) error.textContent = 'ほかの場所で変更されています。開き直してください。'
       else if (!isUserCancel(e)) error.textContent = '保存できませんでした。もう一度お試しください。'
       check()
     }
@@ -186,7 +246,7 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
 
   const me = state.me!
   s.body.append(
-    h('div', { class: 'composer-hero' }, swatches),
+    h('div', { class: 'composer-hero' }, photoSlot, photoError, swatches, photoInput),
     error,
     h(
       'section',
