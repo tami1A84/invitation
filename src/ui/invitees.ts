@@ -104,5 +104,5 @@ export function inviteePicker(initial: string[], onChange: () => void = () => {}
   })
   paint()
   void loadNames(people)
-  return { el: h('div', { class: 'picker' }, chosen, h('div', { class: 'who-row' }, icon('person'), who), suggestions, error), people }
+  return { el: h('div', { class: 'picker' }, chosen, who, suggestions, error), people }
 }

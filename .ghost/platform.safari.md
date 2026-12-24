@@ -38,6 +38,9 @@ materials:
 
 - 高さは `100dvh` と `env(safe-area-inset-*)`。`100vh` は使わない。
 - スクロールするのは文書（`body`）。書く画面は全画面の `<dialog>` で、その中がスクロールする。
+- 書く画面の高さは `100lvh`。ホーム画面アプリでは `100%` が画面の下まで届かず、紺の帯が残った（2026-12-24）。
+  開いている間は `html` の地も便箋の終わりの色（`--st-end`）にして、跳ねたときに下から紺がのぞかないようにする。
+- シートは開いたとき、シートそのものにフォーカスを置く。最初のボタンにフォーカスの輪を付けない（キーボードの Tab では付く）。
 - 押せる要素は `-webkit-tap-highlight-color: transparent` と `touch-action: manipulation`。
 - 日付と時刻は `<input type="datetime-local">`（終日の招待状を直すときだけ `date`）。自前のピッカーを作らない。
 - 書く画面の名前は `field-sizing: content` で伸ばす。使えない Safari では入力ごとに高さを合わせる。

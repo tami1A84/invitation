@@ -44,6 +44,9 @@ export function openSheet(opts: { title?: string; label?: string; head?: HTMLEle
   // キーボードに合わせるのは src/lib/keyboard.ts（followKeyboard、main.ts で起動時に呼ぶ）
   document.body.append(dialog)
   dialog.showModal()
+  // 開いたときに最初のボタンへフォーカスの輪が付かないよう、シートそのものにフォーカスを置く（キーボードの Tab では輪が出る）
+  dialog.tabIndex = -1
+  dialog.focus({ preventScroll: true })
   return { dialog, head, body, close, closed }
 }
 

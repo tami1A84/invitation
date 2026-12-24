@@ -180,6 +180,7 @@
   --card-sub: #515A69;          /* 4.9:1 */
   --card-edge: transparent;
   --st-grad: linear-gradient(180deg, #F4EEE2 0%, #EFE7D6 45%, #E3D6BE 100%);
+  --st-end: #E3D6BE;            /* グラデーションの下の端。画面の外（跳ねたとき、下の隙間）の地 */
   --label: #23304A;
   --label-secondary: #515A69;
   --label-tertiary: #8A8F96;
@@ -203,6 +204,7 @@
   --card-sub: #FFF3EE;
   --card-edge: transparent;
   --st-grad: linear-gradient(180deg, #A35A4F 0%, #934F45 45%, #7E4139 100%);
+  --st-end: #7E4139;            /* グラデーションの下の端。画面の外（跳ねたとき、下の隙間）の地 */
   --label: #FBF4EA;             /* 4.7:1〜7.1:1 */
   --label-secondary: #FFF3EE;   /* 4.7:1 */
   --label-tertiary: rgba(251, 244, 234, 0.6);
@@ -226,6 +228,7 @@
   --card-sub: #3E2A17;          /* 4.7:1 */
   --card-edge: transparent;
   --st-grad: linear-gradient(180deg, #D9A05C 0%, #D19550 45%, #C98A48 100%);
+  --st-end: #C98A48;            /* グラデーションの下の端。画面の外（跳ねたとき、下の隙間）の地 */
   --label: #22170C;
   --label-secondary: #3E2A17;
   --label-tertiary: rgba(34, 23, 12, 0.5);
@@ -249,6 +252,7 @@
   --card-sub: #C3CAD4;          /* 8.7:1 */
   --card-edge: rgba(244, 238, 226, 0.18);
   --st-grad: linear-gradient(180deg, #2A3E5A 0%, #1D2B3F 45%, #16223A 100%);
+  --st-end: #16223A;            /* グラデーションの下の端。画面の外（跳ねたとき、下の隙間）の地 */
   --label: #F4EEE2;
   --label-secondary: #C3CAD4;   /* 6.6:1 */
   --label-tertiary: #8E9BAD;

@@ -28,8 +28,19 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
   const save = button({ class: 'glass-button', 'aria-label': prev ? '完了' : '作成', disabled: !prev }, icon('check'))
   const head = h('div', { class: 'sheet-head composer-head' }, cancel, h('span', { class: 'title' }, ''), save)
   const s = openSheet({ head, label, class: 'composer' })
-  const paintStationery = () => (s.dialog.dataset.stationery = stationery)
+  // 画面の外の地（ホーム画面アプリで下に出る隙間）も便箋の色にする。閉じたら元に戻す
+  const root = document.documentElement
+  const paintStationery = () => {
+    s.dialog.dataset.stationery = stationery
+    root.dataset.stationery = stationery
+  }
   paintStationery()
+  void s.closed.then(() => {
+    // 閉じたあとに開いた画面（保存して開いた招待状など）の便箋に合わせる
+    const st = document.querySelector('#app > .screen')?.getAttribute('data-stationery')
+    if (st) root.dataset.stationery = st
+    else delete root.dataset.stationery
+  })
   cancel.addEventListener('click', () => s.close())
 
   const title = h('textarea', {
