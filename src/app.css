@@ -34,8 +34,9 @@ a {
 a {
   text-decoration: none;
 }
+/* 開いた招待状と書く画面のあいだは、画面の外の地も便箋の色（跳ねたとき、ホーム画面アプリの下の隙間） */
 html[data-stationery] {
-  background: var(--card-bg);
+  background: var(--st-end);
 }
 /* 長押しで文字が選ばれたり、リンクのプレビューが開いたりしないように（押せるものだけ） */
 button,
@@ -261,7 +262,8 @@ main {
     calc(var(--gap-lg) + var(--safe-left));
   border: 0;
   border-radius: var(--radius-surface) var(--radius-surface) 0 0;
-  background: var(--bg);
+  /* シートは紙。中の文字と操作の色は tokens.css の紙の値（紺の地のままだと、見出しが暗く読めなかった） */
+  background: var(--paper);
   color: var(--label);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -291,7 +293,7 @@ main {
   align-items: center;
   margin: 0 calc(var(--gap-lg) * -1) var(--gap-sm);
   padding: var(--gap-md) var(--gap-lg) var(--gap-xs);
-  background: var(--bg);
+  background: var(--paper);
 }
 .sheet-head .title {
   grid-column: 2;
@@ -382,6 +384,7 @@ textarea.field {
   font: var(--text-label);
   color: var(--label-secondary);
   text-align: center;
+  text-wrap: balance;
 }
 
 /* ── カレンダーのシート（pattern.calendars） ─────── */
@@ -935,6 +938,8 @@ a.primary {
   inset: 0;
   width: 100%;
   height: 100%;
+  /* ホーム画面アプリの Safari では 100% が画面の下まで届かないことがあるので、大きいほうの画面の高さにする */
+  height: 100lvh;
   max-height: none;
   max-width: none;
   border-radius: 0;
@@ -942,6 +947,12 @@ a.primary {
     calc(var(--gap-xl) + var(--kb, 0px) + var(--safe-bottom-open, var(--safe-bottom))) calc(var(--inset-page) + var(--safe-left));
   background: var(--st-grad);
   transition: none;
+}
+.sheet.composer::backdrop {
+  background: transparent;
+}
+.sheet:focus {
+  outline: none;
 }
 @starting-style {
   .sheet.composer[open] {
@@ -1095,21 +1106,16 @@ a.primary {
   display: grid;
   gap: var(--gap-sm);
 }
-.picker-group {
-  padding: var(--gap-sm) var(--gap-lg);
-}
 .chosen > li + li,
 .suggestions > li + li {
   border-top: var(--hairline) solid var(--separator);
 }
-.who-row {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-sm);
-  color: var(--label-secondary);
-}
-.who-row .composer-field {
+.picker .who {
   text-align: start;
+  padding-inline: var(--gap-lg);
+}
+.chosen .person-row {
+  padding-inline: var(--gap-xs);
 }
 .suggestion {
   display: flex;
@@ -1117,6 +1123,7 @@ a.primary {
   gap: var(--gap-md);
   width: 100%;
   min-height: var(--hit-min);
+  padding-inline: var(--gap-xs);
   text-align: left;
 }
 .suggestion:active {

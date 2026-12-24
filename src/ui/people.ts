@@ -45,5 +45,5 @@ export function openPeople(ev: CalEvent, onSaved: (ev: CalEvent) => void) {
     }
   })
 
-  s.body.append(share, error, h('div', { class: 'group picker-group' }, picker.el), h('p', { class: 'footnote' }, '招待した人は、招待状と一緒に公開されます。'))
+  s.body.append(share, error, picker.el, h('p', { class: 'footnote' }, '招待した人は、招待状と一緒に公開されます。'))
 }
