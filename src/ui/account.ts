@@ -1,6 +1,6 @@
 // 設定のシート：自分の Nostr ID、鍵の操作（foundation.family の「鍵の操作を置く画面」）。
 
-import { button, h } from '../lib/dom'
+import { button, h, saveFile } from '../lib/dom'
 import { npub, shortNpub } from '../lib/format'
 import { icon } from '../lib/icons'
 import { backupCurrent } from '../lib/keys'
@@ -28,12 +28,7 @@ export function openAccount(onSignOut: () => void) {
     const blob = new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' })
     const file = new File([blob], name, { type: 'application/json' })
     try {
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] })
-      else {
-        const url = URL.createObjectURL(blob)
-        h('a', { href: url, download: name }).click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
-      }
+      await saveFile(file)
     } catch (e) {
       if ((e as { name?: string })?.name !== 'AbortError') errorSheet('保存できませんでした。もう一度お試しください。')
     }
