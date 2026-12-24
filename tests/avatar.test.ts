@@ -18,7 +18,7 @@ beforeAll(async () => {
 
 describe('アバター', () => {
   it('自分の写真は、端末に覚えたものをすぐ出す', () => {
-    const img = document.querySelector<HTMLImageElement>('.topbar .avatar img')
+    const img = document.querySelector<HTMLImageElement>('.home-head .avatar img')
     expect(img?.getAttribute('src')).toBe('https://img.example/me.png')
     expect(img?.getAttribute('referrerpolicy')).toBe('no-referrer')
   })

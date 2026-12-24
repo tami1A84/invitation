@@ -31,4 +31,23 @@ describe('書く画面', () => {
     expect(d.open).toBe(true)
     expect(errors).toEqual([])
   })
+
+  it('招待する人を Nostr ID で足して、外せる', async () => {
+    const { npubEncode } = await import('nostr-tools/nip19')
+    const friend = getPublicKey(generateSecretKey())
+    const d = document.querySelector<HTMLDialogElement>('dialog.composer')!
+    const who = d.querySelector<HTMLInputElement>('.who')!
+    who.value = npubEncode(friend)
+    who.dispatchEvent(new Event('input'))
+    who.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    expect(d.querySelectorAll('.chosen .person-row').length).toBe(1)
+    expect(who.value).toBe('')
+    who.value = npubEncode(pk)
+    who.dispatchEvent(new Event('input'))
+    who.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    expect(d.querySelector('.picker .field-error')?.textContent).toBe('ご自身は入れられません。')
+    d.querySelector<HTMLButtonElement>('.chosen .round')!.click()
+    expect(d.querySelectorAll('.chosen .person-row').length).toBe(0)
+    expect(d.querySelector('.footnote')?.textContent).toBe('招待状と、招待した人は公開されます。')
+  })
 })

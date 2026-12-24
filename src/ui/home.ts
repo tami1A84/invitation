@@ -6,7 +6,6 @@ import { icon } from '../lib/icons'
 import { compareEvents, type CalEvent, type RsvpStatus } from '../lib/nip52'
 import { stationeryOf, transitionName } from '../lib/invite'
 import { invitationsList, isPast, state, statusOf } from '../lib/store'
-import { topbar } from './bars'
 import { avatar, nameOf } from './common'
 import { card, whenLines } from './card'
 
@@ -76,13 +75,15 @@ export function homeScreen(handlers: { add: () => void; account: () => void; fil
   return h(
     'div',
     { class: 'screen home' },
-    topbar({
-      right: [filterButton, button({ class: 'glass-button', 'aria-label': '設定', onclick: handlers.account }, avatar(me))],
-    }),
+    h(
+      'header',
+      { class: 'home-head' },
+      h('hgroup', { class: 'home-title' }, h('h1', {}, FILTER_TITLE[f]), h('p', {}, state.loaded || evs.length ? (evs.length ? `${evs.length}件` : 'なし') : '')),
+      h('div', { class: 'actions-top' }, filterButton, button({ class: 'glass-button', 'aria-label': '設定', onclick: handlers.account }, avatar(me))),
+    ),
     h(
       'main',
       { class: 'home-main' },
-      h('hgroup', { class: 'home-title' }, h('h1', {}, FILTER_TITLE[f]), h('p', {}, state.loaded || evs.length ? (evs.length ? `${evs.length}件` : 'なし') : '')),
       evs.length
         ? h('ul', { class: 'cards' }, evs.map((ev) => h('li', {}, h('a', { class: 'card-link', href: invitationHref(ev) }, cardFor(ev)))))
         : state.loaded && f === 'upcoming'

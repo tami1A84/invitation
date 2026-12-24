@@ -9,6 +9,7 @@ import type { CalEvent, Draft } from '../lib/nip52'
 import { STATIONERY, STATIONERY_LABEL, stationeryOf, type Stationery } from '../lib/invite'
 import { saveInvitation, StaleError, state } from '../lib/store'
 import { avatar, isUserCancel, nameOf, openSheet } from './common'
+import { inviteePicker } from './invitees'
 
 export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => void }) {
   const prev = opts.prev
@@ -98,6 +99,9 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
     linkList.querySelector<HTMLInputElement>('li:last-child input')?.focus()
   })
 
+  // 招待する人：選んだ人は p タグになり、その人の「カレンダー」に出席依頼として届く
+  const picker = inviteePicker((prev?.participants ?? []).map((p) => p.pubkey).filter((p) => p !== prev?.pubkey))
+
   const valid = () => (allDay ? endDate >= startDate : end >= start)
   const cleanLinks = () => links.map((u) => u.trim()).filter(Boolean)
   const linksOk = () => cleanLinks().every((u) => httpsOnly(u))
@@ -159,7 +163,7 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
     }
     save.disabled = true
     try {
-      const ev = await saveInvitation(draft, stationery, cleanLinks().map((u) => httpsOnly(u)!), prev)
+      const ev = await saveInvitation(draft, stationery, cleanLinks().map((u) => httpsOnly(u)!), prev, picker.people)
       s.close()
       opts.onSaved(ev)
     } catch (e) {
@@ -181,10 +185,10 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
       place,
     ),
     h('section', { class: 'glass-card centered' }, avatar(me), h('p', { class: 'host-line' }, `主催：${nameOf(me)}`), notesSlot),
+    h('section', { class: 'glass-card' }, h('h2', { class: 'block-title' }, icon('person'), '招待する人'), picker.el),
     h('section', { class: 'glass-card centered' }, h('h2', { class: 'block-title' }, icon('link'), 'リンク'), linkList, linkError, addLink),
-    h('p', { class: 'footnote' }, '招待状は公開されます。'),
+    h('p', { class: 'footnote' }, '招待状と、招待した人は公開されます。'),
   )
   paintLinks()
   paint()
-  if (!prev) requestAnimationFrame(() => title.focus())
 }

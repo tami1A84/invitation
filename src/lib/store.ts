@@ -269,6 +269,16 @@ function followSet(): Set<string> {
   return followCache.set
 }
 
+/** 招待する人の候補：これまで招いた人（新しい招待状から）、フォローしている人。自分は除く。 */
+export function candidates(): string[] {
+  const me = state.me
+  const past = [...state.events.values()]
+    .filter((e) => e.pubkey === me)
+    .sort((a, b) => b.created_at - a.created_at)
+    .flatMap((e) => e.participants.map((p) => p.pubkey))
+  return uniq([...past, ...state.follows]).filter((p) => p !== me)
+}
+
 export function statusOf(coord: string): RsvpStatus | null {
   return state.rsvps.get(coord)?.status ?? null
 }
@@ -307,9 +317,15 @@ function savedFor(id: string): CalEvent {
 }
 
 /** 招待状を作る・編集する。 */
-export async function saveInvitation(draft: Draft, stationery: Stationery, links: string[], prev?: CalEvent): Promise<CalEvent> {
+export async function saveInvitation(
+  draft: Draft,
+  stationery: Stationery,
+  links: string[],
+  prev?: CalEvent,
+  invitees?: string[],
+): Promise<CalEvent> {
   if (prev) await ensureLatest(prev)
-  const ev = await signAndSend(buildInvitation(draft, stationery, prev, undefined, undefined, links))
+  const ev = await signAndSend(buildInvitation(draft, stationery, prev, invitees, undefined, links))
   return savedFor(ev.id)
 }
 
