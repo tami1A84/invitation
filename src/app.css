@@ -266,6 +266,7 @@ main {
   background: var(--paper);
   color: var(--label);
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   scroll-padding-top: calc(var(--hit-min) + var(--gap-lg));
   transition:
@@ -316,7 +317,18 @@ main {
 }
 .sheet-body {
   display: grid;
+  /* 中のどれかが広くても、シートより広くしない（日時の欄が広がり、面が右へはみ出した。2026-12-24） */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-md);
+}
+/* 見せない入力欄（写真を選ぶ input[type=file]）。ボタンから開く */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .sheet-message {
   overflow-wrap: anywhere;
@@ -366,10 +378,15 @@ textarea.field {
   align-items: center;
   justify-content: space-between;
   gap: var(--gap-md);
+  min-width: 0;
   min-height: var(--hit-min);
   padding: var(--gap-xs) var(--gap-lg);
 }
 .when {
+  /* iPhone の Safari の日時の欄は、中身の幅より縮まないので、縮めてよいことにする */
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
   min-height: calc(var(--hit-min) - var(--gap-sm));
   padding: 0 var(--gap-md);
   border: 0;
@@ -725,6 +742,7 @@ a.primary {
 }
 .invitation-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-md);
   padding: 0 calc(var(--inset-page) + var(--safe-right)) calc(var(--gap-xl) + var(--safe-bottom)) calc(var(--inset-page) + var(--safe-left));
 }
@@ -798,6 +816,8 @@ a.primary {
 }
 .glass-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--gap-sm);
   padding: var(--gap-lg);
   border-radius: var(--radius-card);
@@ -1008,6 +1028,7 @@ a.primary {
 .composer .sheet-body {
   max-width: var(--content-max);
   margin: 0 auto;
+  width: 100%;
 }
 .composer-hero {
   display: grid;
@@ -1121,6 +1142,7 @@ a.primary {
 }
 .composer-when {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding-block: var(--gap-xs);
   border-block: var(--hairline) solid var(--separator);
 }
