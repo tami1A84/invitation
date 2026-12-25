@@ -7,7 +7,7 @@ import { icon } from '../lib/icons'
 import type { CalEvent } from '../lib/nip52'
 import { albumPhotos, tally, type AlbumPhoto, type Poll } from '../lib/extras'
 import { sign } from '../lib/keys'
-import { addPhoto, removePhoto, serverList, state, vote } from '../lib/store'
+import { addPhoto, isBlocked, removePhoto, serverList, state, vote } from '../lib/store'
 import { authorize, prepareFile, putFile, uploadErrorText } from '../lib/upload'
 import { isUserCancel, nameOf, openSheet } from './common'
 
@@ -26,7 +26,7 @@ export function canAddPhotos(ev: CalEvent): boolean {
 }
 
 export function albumCard(ev: CalEvent, onSignIn?: () => void): HTMLElement {
-  const photos = albumPhotos(state.photos.get(ev.coord) ?? [], contributors(ev))
+  const photos = albumPhotos(state.photos.get(ev.coord) ?? [], new Set([...contributors(ev)].filter((p) => !isBlocked(p))))
   const input = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true' }) as HTMLInputElement
   const error = h('p', { class: 'field-error', role: 'alert' }, lastError.get(ev.coord) ?? '')
   const busy = sending.has(ev.coord)

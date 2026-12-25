@@ -10,7 +10,7 @@ import { albumOn, countBy, imageOf, stationeryOf, transitionName } from '../lib/
 import { albumCard, pollCard } from './extras'
 import { appleMapsUrl, geoOf } from '../lib/place'
 import type { CalEvent, RsvpStatus } from '../lib/nip52'
-import { answer, deleteInvitation, isPast, shareUrl, state, statusOf } from '../lib/store'
+import { answer, deleteInvitation, isBlocked, isPast, shareUrl, state, statusOf } from '../lib/store'
 import { topbar } from './bars'
 import { whenLines } from './card'
 import { avatar, confirmSheet, errorSheet, isUserCancel, nameOf } from './common'
@@ -47,7 +47,8 @@ function rsvpDock(ev: CalEvent, onSignIn?: () => void): HTMLElement {
 }
 
 function guestsCard(ev: CalEvent): HTMLElement | null {
-  const guests = state.guests.get(ev.coord)
+  // 自分の招待状なら、返事の数が分かるように全員を出す
+  const guests = state.guests.get(ev.coord)?.filter((g) => ev.pubkey === state.me || !isBlocked(g.pubkey))
   if (!guests) return null
   const c = countBy(guests)
   const groups: [RsvpStatus | 'none', string][] = [
