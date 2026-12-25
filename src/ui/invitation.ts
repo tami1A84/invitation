@@ -86,6 +86,8 @@ export function invitationScreen(
   ev: CalEvent | null,
   opts: {
     backHref: string
+    /** 戻る（ホームから開いたときは履歴を1つ戻る） */
+    onBack?: () => void
     missing: boolean
     onEdit: (ev: CalEvent) => void
     onInvite: (ev: CalEvent) => void
@@ -150,7 +152,7 @@ export function invitationScreen(
       mine ? button({ class: 'row-button', onclick: () => opts.onInvite(ev) }, icon('person'), '招待する') : null,
       button({ class: 'row-button', onclick: () => void addToCalendar(ev) }, icon('calendar'), 'カレンダーに追加'),
     ),
-    mine ? deleteButton(ev, opts.backHref) : null,
+    mine ? deleteButton(ev, opts.backHref, opts.onBack) : null,
   )
   // 背景の写真：上いっぱいに置き、下は便箋の地へ溶かす。読めなければ、写真なしの形に戻す
   const image = imageOf(ev)
@@ -168,7 +170,7 @@ export function invitationScreen(
     { class: `screen invitation${!mine && !past ? ' with-dock' : ''}${image ? ' has-photo' : ''}`, 'data-stationery': stationeryOf(ev) },
     photo,
     topbar({
-      back: { href: opts.backHref },
+      back: { href: opts.backHref, onClick: opts.onBack },
       right: [shareButton, mine ? button({ class: 'glass-button capsule', onclick: () => opts.onEdit(ev) }, h('span', {}, '編集')) : null],
     }),
     main,
@@ -177,7 +179,7 @@ export function invitationScreen(
   return screen
 }
 
-function deleteButton(ev: CalEvent, backHref: string) {
+function deleteButton(ev: CalEvent, backHref: string, onBack?: () => void) {
   const b = button({ class: 'secondary destructive' }, '招待状を削除')
   b.addEventListener('click', async () => {
     const ok = await confirmSheet('リレーに削除を依頼します。すでに読んだ人の手元からは消えないことがあります。', '削除を依頼', true)
@@ -185,7 +187,8 @@ function deleteButton(ev: CalEvent, backHref: string) {
     b.disabled = true
     try {
       await deleteInvitation(ev)
-      location.hash = backHref
+      if (onBack) onBack()
+      else location.hash = backHref
     } catch (e) {
       if (!isUserCancel(e)) errorSheet('削除を依頼できませんでした。もう一度お試しください。')
     } finally {

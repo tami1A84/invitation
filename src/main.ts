@@ -6,6 +6,7 @@ import { h, replaceChildren } from './lib/dom'
 import { currentPubkey, signOut } from './lib/keys'
 import { followKeyboard } from './lib/keyboard'
 import { recoverStyles } from './lib/styles'
+import { goHome, homeScrollFor, noteRoute } from './lib/nav'
 import { fetchOne, forget, load, loadExtras, loadGuests, refreshIfStale, start, state, subscribe, unanswered } from './lib/store'
 import { openAccount } from './ui/account'
 import { confirmSheet, homeScreenNotice, transition } from './ui/common'
@@ -35,6 +36,7 @@ function route(): Route {
 }
 
 let lastRouteKey = ''
+let lastRouteName: string | null = null
 const fetched = new Map<string, 'loading' | 'done'>()
 const guestsLoaded = new Set<string>()
 
@@ -53,7 +55,10 @@ function render(opts: { fresh?: boolean } = {}) {
   const routeKey = location.hash || '#/'
   const fresh = opts.fresh || routeKey !== lastRouteKey
   const y = window.scrollY
+  const prevName = lastRouteName
+  if (fresh) noteRoute(prevName, r.name, y, lastRouteKey === '')
   lastRouteKey = routeKey
+  lastRouteName = r.name
   document.body.dataset.screen = r.name
 
   let screen: HTMLElement
@@ -73,6 +78,7 @@ function render(opts: { fresh?: boolean } = {}) {
     }
     screen = invitationScreen(ev, {
       backHref: '#/',
+      onBack: goHome,
       missing: !ev && fetched.get(r.coord) === 'done',
       onEdit: (prev) => openEditor({ prev, onSaved: () => render() }),
       onInvite: (prev) => openPeople(prev, () => render()),
@@ -101,7 +107,8 @@ function render(opts: { fresh?: boolean } = {}) {
   const st = screen.getAttribute('data-stationery')
   if (st) document.documentElement.dataset.stationery = st
   else delete document.documentElement.dataset.stationery
-  if (fresh) window.scrollTo(0, 0)
+  // ホームに戻ったときは、離れたときの位置に（一覧の上に跳ばない）
+  if (fresh) window.scrollTo(0, r.name === 'home' ? homeScrollFor(prevName) : 0)
   else window.scrollTo(0, y)
 
   // 答えていない招待状の数をアプリのバッジに
@@ -143,7 +150,17 @@ function begin(pubkey: string) {
 }
 
 // ホームと招待状のあいだは、View Transitions で招待状がそのまま広がるように見せる
-window.addEventListener('hashchange', () => transition(() => render()))
+// Safari のスワイプで戻ったときは、Safari が動きを付けるので、こちらの動きは重ねない
+let uaTransition = false
+window.addEventListener('popstate', (e) => {
+  uaTransition = !!(e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition
+})
+window.addEventListener('hashchange', () => {
+  const skip = uaTransition
+  uaTransition = false
+  if (skip) render()
+  else transition(() => render())
+})
 
 subscribe(() => render())
 
