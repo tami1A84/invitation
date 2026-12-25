@@ -2,7 +2,8 @@
 
 import type { Event } from 'nostr-tools'
 import { naddrEncode } from 'nostr-tools/nip19'
-import { sign } from './keys'
+import { BLOCKS_KIND, BlockBook } from './blocks'
+import { openOwn, sign } from './keys'
 import { httpsOnly } from './format'
 import { publish, query, AGGREGATORS, FALLBACK } from './relays'
 import { followsOf, newestOf, profileOf, relayList, type Profile } from './feed'
@@ -89,6 +90,10 @@ const uniq = (xs: string[]) => [...new Set(xs)]
 export const readRelays = () => uniq([...state.read, ...state.write, FALLBACK]).slice(0, 12)
 export const writeRelays = () => uniq([...state.write, FALLBACK]).slice(0, 10)
 
+// ── ブロックした人（@twig のアプリで共通の一覧。読むだけ） ──────────
+const blocks = new BlockBook('invitation', (payload) => openOwn(payload), emit)
+export const isBlocked = (pubkey: string) => blocks.has(pubkey)
+
 // ── 端末の保存（鍵ごと） ─────────────────────
 const CACHE = (pk: string) => `invitation:cache:${pk}`
 let raw: Event[] = []
@@ -141,6 +146,7 @@ function restoreMine(pk: string) {
 
 export function forget(pk: string) {
   forgetSnapshot(SNAPSHOT(pk))
+  blocks.forget(pk)
   void forgetPictures()
   followsAt = 0
   freshNames.clear()
@@ -203,6 +209,7 @@ function loadProfile(pk: string): Profile | null {
 
 export function start(pk: string) {
   state.me = pk
+  blocks.start(pk)
   state.profile = loadProfile(pk)
   restoreMine(pk)
   opened.clear()
@@ -235,11 +242,13 @@ export async function load() {
   emit()
 
   const relays = readRelays()
-  const [mine, invited] = await Promise.all([
+  const [mine, invited, blocked] = await Promise.all([
     query(relays, { kinds: [...EVENT_KINDS, RSVP, DELETION], authors: [me], limit: 1000 }, 6000),
     query(relays, { kinds: EVENT_KINDS, '#p': [me], limit: 500 }, 6000),
+    query(relays, { kinds: [BLOCKS_KIND], authors: [me] }, 5000),
   ])
   if (state.me !== me) return
+  blocks.take(blocked.filter(isValidEvent))
   absorb([...mine.filter((e) => e.pubkey === me), ...invited])
 
   // 答えた招待状と、リンクで開いた招待状で、まだ手元にないもの
@@ -292,11 +301,12 @@ export async function loadNames(extra: string[] = []) {
 
 // ── 並べる ─────────────────────────────
 
-/** ホームに並べる招待状：自分の招待状、招かれた・答えた・リンクで開いた招待状。 */
+/** ホームに並べる招待状：自分の招待状、招かれた・答えた・リンクで開いた招待状。ブロックした人からのものは、参加・未定と答えたものだけ。 */
 export function invitationsList(): CalEvent[] {
   const me = state.me
   return [...state.events.values()].filter((e) => {
     if (e.pubkey === me) return isInvitation(e)
+    if (isBlocked(e.pubkey)) return ['accepted', 'tentative'].includes(state.rsvps.get(e.coord)?.status ?? '')
     return e.participants.some((p) => p.pubkey === me) || state.rsvps.has(e.coord) || opened.has(e.coord)
   })
 }
@@ -309,7 +319,7 @@ export function isPast(ev: CalEvent, now = Date.now() / 1000): boolean {
 export function unanswered(now = Date.now() / 1000): CalEvent[] {
   const me = state.me
   return [...state.events.values()].filter(
-    (e) => e.pubkey !== me && e.participants.some((p) => p.pubkey === me) && !state.rsvps.has(e.coord) && !isPast(e, now),
+    (e) => e.pubkey !== me && !isBlocked(e.pubkey) && e.participants.some((p) => p.pubkey === me) && !state.rsvps.has(e.coord) && !isPast(e, now),
   )
 }
 
@@ -340,7 +350,7 @@ export function candidates(): string[] {
     .filter((e) => e.pubkey === me)
     .sort((a, b) => b.created_at - a.created_at)
     .flatMap((e) => e.participants.map((p) => p.pubkey))
-  return uniq([...past, ...state.follows]).filter((p) => p !== me)
+  return uniq([...past, ...state.follows]).filter((p) => p !== me && !isBlocked(p))
 }
 
 export function statusOf(coord: string): RsvpStatus | null {
