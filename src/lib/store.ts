@@ -26,6 +26,8 @@ import {
   type RsvpStatus,
 } from './nip52'
 import { SERVER_LIST_KIND } from './upload'
+import { forgetPictures } from './pictures'
+import { forgetSnapshot, loadSnapshot, saveSnapshot } from './snapshot'
 import { buildPost } from './post'
 import type { Geo } from './place'
 import { buildPhoto, buildPoll, buildVote, FILE_META, parsePhoto, parsePoll, POLL, VOTE, type AlbumPhoto, type Poll } from './extras'
@@ -114,7 +116,34 @@ function loadCache(pk: string): Event[] {
   }
 }
 
+// 名前・フォロー・リレーは、前回の内容をすぐ出して、裏で読み直す（共通部品 snapshot）。表示を速くするためだけ。
+const SNAPSHOT = (pk: string) => `invitation:people:${pk}`
+let followsAt = 0
+/** この起動でリレーから読んだ名前（保存から出しただけの人は、もう一度読む） */
+const freshNames = new Set<string>()
+
+function saveMine() {
+  if (!state.me) return
+  const { follows, read, write } = state
+  saveSnapshot(SNAPSHOT(state.me), { profile: null, follows, followsAt, read, write, names: [...state.names] })
+}
+
+function restoreMine(pk: string) {
+  const s = loadSnapshot(SNAPSHOT(pk))
+  state.follows = s.follows
+  followsAt = s.followsAt
+  state.read = s.read
+  state.write = s.write
+  state.names.clear()
+  freshNames.clear()
+  for (const [k, p] of s.names) state.names.set(k, p)
+}
+
 export function forget(pk: string) {
+  forgetSnapshot(SNAPSHOT(pk))
+  void forgetPictures()
+  followsAt = 0
+  freshNames.clear()
   try {
     localStorage.removeItem(CACHE(pk))
     localStorage.removeItem(PROFILE(pk))
@@ -175,6 +204,7 @@ function loadProfile(pk: string): Profile | null {
 export function start(pk: string) {
   state.me = pk
   state.profile = loadProfile(pk)
+  restoreMine(pk)
   opened.clear()
   state.guests.clear()
   raw = loadCache(pk)
@@ -189,11 +219,19 @@ export async function load() {
   if (state.me !== me) return
   state.profile = profileOf(newestOf(meta, me, 0)) ?? state.profile
   saveProfile()
-  const rl = relayList(newestOf(meta, me, 10002))
-  state.read = rl.read
-  state.write = rl.write
+  // 読めなかったものや、保存より古い版しか返らなかったものは、前回の内容を残す
+  const list = newestOf(meta, me, 10002)
+  if (list) {
+    const rl = relayList(list)
+    state.read = rl.read
+    state.write = rl.write
+  }
   const follows = newestOf(meta, me, 3)
-  if (follows) state.follows = followsOf(follows)
+  if (follows && follows.created_at >= followsAt) {
+    state.follows = followsOf(follows)
+    followsAt = follows.created_at
+  }
+  saveMine()
   emit()
 
   const relays = readRelays()
@@ -237,7 +275,7 @@ export async function loadNames(extra: string[] = []) {
     ...[...state.events.values()].flatMap((e) => [e.pubkey, ...e.participants.map((p) => p.pubkey)]),
     ...[...state.guests.values()].flat().map((g) => g.pubkey),
   ])
-    .filter((p) => !state.names.has(p))
+    .filter((p) => !freshNames.has(p))
     .slice(0, 400)
   if (!pks.length) return
   const got: Event[] = []
@@ -246,8 +284,9 @@ export async function loadNames(extra: string[] = []) {
   }
   for (const pk of pks) {
     const p = profileOf(newestOf(got, pk, 0))
-    if (p) state.names.set(pk, p)
+    if (p) (state.names.set(pk, p), freshNames.add(pk))
   }
+  saveMine()
   emit()
 }
 
