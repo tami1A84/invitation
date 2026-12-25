@@ -5,7 +5,7 @@ import { icon } from '../lib/icons'
 
 /** 左は丸い戻る、中央にタイトル（スクロールで現れる）、右に操作。 */
 export function topbar(opts: {
-  back?: { href: string; label?: string }
+  back?: { href: string; label?: string; onClick?: () => void }
   left?: HTMLElement | null
   title?: string
   right?: (HTMLElement | null)[]
@@ -14,9 +14,20 @@ export function topbar(opts: {
     'header',
     { class: 'topbar' },
     opts.back
-      ? h('a', { class: 'glass-button', href: opts.back.href, 'aria-label': opts.back.label ?? '戻る' }, icon('back'))
+      ? backLink(opts.back)
       : (opts.left ?? h('span')),
     opts.title ? h('p', { class: 'title', 'aria-hidden': 'true' }, opts.title) : h('span'),
     h('div', { class: 'topbar-right' }, ...(opts.right ?? [])),
   )
+}
+
+function backLink(back: { href: string; label?: string; onClick?: () => void }): HTMLElement {
+  const a = h('a', { class: 'glass-button', href: back.href, 'aria-label': back.label ?? '戻る' }, icon('back'))
+  if (back.onClick) {
+    a.addEventListener('click', (e) => {
+      e.preventDefault()
+      back.onClick!()
+    })
+  }
+  return a
 }
