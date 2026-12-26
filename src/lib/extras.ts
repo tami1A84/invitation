@@ -1,6 +1,7 @@
 // 招待状に付けるもの（flow.publish）：共有アルバムと投票。どちらも招待状と同じく公開。DOM に触れない。
 // 投票は NIP-88（kind:1068 の投票、kind:1018 の答え）。招待状の座標を a タグに入れ、招待状から引けるようにする。
 // アルバムの写真は NIP-94（kind:1063 のファイルの情報）。招待状の座標を a タグに入れる。写真そのものは Blossom。
+// 「写真」も同じ形で読み書きするので（tami1A84/photo の src/lib/albums.ts）、変えるときは一緒に変える。
 
 import type { Event, EventTemplate } from 'nostr-tools'
 import { httpsOnly } from './format'
@@ -127,6 +128,8 @@ export interface AlbumPhoto {
   pubkey: string
   created_at: number
   url: string
+  /** 並べるための小さな写真（「写真」で足したものにある） */
+  thumb?: string
   sha256: string
 }
 
@@ -136,7 +139,7 @@ export function parsePhoto(e: Event, coord: string): AlbumPhoto | null {
   const url = httpsOnly(tag('url'))
   const x = tag('x') ?? ''
   if (!url || !/^image\//.test(tag('m') ?? '') || !HEX64.test(x)) return null
-  return { id: e.id, pubkey: e.pubkey, created_at: e.created_at, url, sha256: x }
+  return { id: e.id, pubkey: e.pubkey, created_at: e.created_at, url, thumb: httpsOnly(tag('thumb')) ?? undefined, sha256: x }
 }
 
 export function buildPhoto(up: Uploaded, coord: string, now = Math.floor(Date.now() / 1000)): EventTemplate {

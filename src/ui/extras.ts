@@ -72,7 +72,7 @@ export function albumCard(ev: CalEvent, onSignIn?: () => void): HTMLElement {
               {},
               button(
                 { class: 'album-thumb', 'aria-label': `${nameOf(p.pubkey)}の写真`, onclick: () => openPhoto(ev, p) },
-                h('img', { src: p.url, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }),
+                h('img', { src: p.thumb ?? p.url, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }),
               ),
             ),
           ),

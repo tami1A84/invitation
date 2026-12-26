@@ -65,6 +65,13 @@ describe('アルバムの写真（NIP-94）', () => {
     expect(parsePhoto(finalizeEvent(buildPhoto({ ...up, url: 'http://cdn.example/a.jpg' }, coord, 100), guest), coord)).toBeNull()
   })
 
+  it('「写真」で足した写真も読める。小さな写真があれば、それも', () => {
+    const tags = [['url', up.url], ['m', 'image/jpeg'], ['x', x], ['size', '10'], ['dim', '4032x3024'], ['thumb', 'https://cdn.example/t.jpg'], ['a', coord], ['alt', '共有アルバムの写真']]
+    const read = (t: string[][]) => parsePhoto(finalizeEvent({ kind: 1063, created_at: 100, content: '', tags: t }, guest), coord)
+    expect(read(tags)).toMatchObject({ url: up.url, thumb: 'https://cdn.example/t.jpg', sha256: x })
+    expect(read(tags.map((t) => (t[0] === 'thumb' ? ['thumb', 'http://cdn.example/t.jpg'] : t)))!.thumb).toBeUndefined()
+  })
+
   it('出すのは、主催者・招待した人・答えた人の写真だけ。同じ写真は1枚', () => {
     const mine = parsePhoto(finalizeEvent(buildPhoto(up, coord, 100), guest), coord)!
     const again = parsePhoto(finalizeEvent(buildPhoto(up, coord, 101), host), coord)!
