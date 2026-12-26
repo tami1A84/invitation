@@ -2,6 +2,7 @@
 
 import { naddrEncode } from 'nostr-tools/nip19'
 import { button, h } from '../lib/dom'
+import { tip } from '../lib/desk'
 import { icon } from '../lib/icons'
 import { compareEvents, type CalEvent, type RsvpStatus } from '../lib/nip52'
 import { stationeryOf, transitionName } from '../lib/invite'
@@ -69,7 +70,7 @@ export function homeScreen(handlers: { add: () => void; account: () => void; fil
   const f = currentFilter()
   const evs = filtered(f)
   const me = state.me!
-  const filterButton = button({ class: 'glass-button', 'aria-label': '絞り込み' }, icon('filter'))
+  const filterButton = button({ class: 'glass-button', 'aria-label': '絞り込み', title: '絞り込み' }, icon('filter'))
   filterButton.addEventListener('click', () => handlers.filter(filterButton))
 
   return h(
@@ -79,7 +80,7 @@ export function homeScreen(handlers: { add: () => void; account: () => void; fil
       'header',
       { class: 'home-head' },
       h('hgroup', { class: 'home-title' }, h('h1', {}, FILTER_TITLE[f]), h('p', {}, state.loaded || evs.length ? (evs.length ? `${evs.length}件` : 'なし') : '')),
-      h('div', { class: 'actions-top' }, filterButton, button({ class: 'glass-button', 'aria-label': '設定', onclick: handlers.account }, avatar(me))),
+      h('div', { class: 'actions-top' }, filterButton, button({ class: 'glass-button', 'aria-label': '設定', title: '設定', onclick: handlers.account }, avatar(me))),
     ),
     h(
       'main',
@@ -90,6 +91,6 @@ export function homeScreen(handlers: { add: () => void; account: () => void; fil
           ? h('div', { class: 'empty' }, h('img', { src: `${import.meta.env.BASE_URL}icons/art-192.png`, alt: '', width: 72, height: 72 }), button({ class: 'primary', onclick: handlers.add }, '招待状をつくる'))
           : null,
     ),
-    h('nav', { class: 'fab' }, button({ class: 'glass-button fab-add', 'aria-label': '新しい招待状', onclick: handlers.add }, icon('plus'))),
+    h('nav', { class: 'fab' }, button({ class: 'glass-button fab-add', 'aria-label': '新しい招待状', title: tip('新しい招待状', 'N'), onclick: handlers.add }, icon('plus'))),
   )
 }
