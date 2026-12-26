@@ -23,3 +23,4 @@ npx @design-intelligence/ghost pull <当てはまるID…>
 - @twig の家族で共通にする部品と決まり（鍵とパスキー、人の表し方、時刻、言葉、コピー、リレー、シート、アイコン、トークン）は `.ghost/foundation.family.md`（家族のアプリと同じ文）にあります。
   共通部品のコピー（`src/lib/keys.ts`・`src/lib/dom.ts`・`src/lib/keyboard.ts`・`src/ui/signin.ts`・`src/ui/common.ts` など）を直すときは、同じ部品を持つアプリのコピーも同じに直してください。
 - ガイドに書かれていない、鍵・署名・公開する書き込みの種類と公開先・新しい画面・ほかのアプリへのリンクに関わる判断は、実装する前に人間に確認してください。
+- パソコン（マウスとキーボード）での画面は `.ghost/foundation.desktop.md`。9つのアプリで同じ決まり（前半）と、このアプリの分け方（最後の節）がある。左に招待状の一覧、右に開いた招待状を並べる（`src/main.ts` の `paintList`）、キーは `src/lib/shortcuts.ts`。スタイルは `src/desktop.css` だけに書き、ぜんぶを `(hover: hover) and (pointer: fine)` の中に入れる。iPhone の画面は変えない（オーナーの依頼、2026-12-26）。

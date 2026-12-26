@@ -1,9 +1,12 @@
 // 起動と画面の切り替え。画面は hash で開ける（#/ ホーム、#/i/naddr… 招待状）。
 
 import './app.css'
+import './desktop.css'
 import { decode } from 'nostr-tools/nip19'
 import { h, replaceChildren } from './lib/dom'
 import { currentPubkey, signOut } from './lib/keys'
+import { deskMode, onDeskChange } from './lib/desk'
+import { startShortcuts } from './lib/shortcuts'
 import { followKeyboard } from './lib/keyboard'
 import { recoverStyles } from './lib/styles'
 import { goHome, homeScrollFor, noteRoute } from './lib/nav'
@@ -44,6 +47,45 @@ function add() {
   openEditor({ onSaved: (ev) => (location.hash = invitationHref(ev)) })
 }
 
+// パソコンでは、左に招待状の一覧、右に開いた招待状を並べる（foundation.desktop）。
+// 左は .pane--list の中で、右は文書でスクロールする。サインインの前は、開いた招待状だけなので並べない
+const listPane = h('div', { class: 'pane pane--list' })
+const readPane = h('div', { class: 'pane pane--read' })
+const desk = () => !!state.me && deskMode() !== 'one'
+
+function home(): HTMLElement {
+  // 並べているあいだは、一覧の中身だけが替わるので、画面を切り替える動きは付けない
+  const change = (update: () => void) => (desk() ? update() : transition(update))
+  return homeScreen({
+    add,
+    account: () => openAccount(onSignOut),
+    filter: (anchor) =>
+      openMenu(
+        anchor,
+        (Object.keys(FILTER_TITLE) as Filter[]).map((f, i) => ({
+          label: FILTER_TITLE[f],
+          checked: f === currentFilter(),
+          separated: i === 3,
+          onSelect: () => change(() => (setFilter(f), render({ fresh: true }))),
+        })),
+      ),
+  })
+}
+
+/** 一枚を開いただけなら、一覧は作り直さない（スクロールの位置と、キーで選んでいる行を残す）。 */
+function paintList(moved: boolean) {
+  if (!moved || !listPane.firstElementChild) {
+    const y = listPane.firstElementChild?.scrollTop ?? 0
+    replaceChildren(listPane, home())
+    listPane.firstElementChild!.scrollTop = y
+  }
+  const current = location.hash
+  for (const a of listPane.querySelectorAll('.card-link')) {
+    if (a.getAttribute('href') === current) a.setAttribute('aria-current', 'true')
+    else a.removeAttribute('aria-current')
+  }
+}
+
 function render(opts: { fresh?: boolean } = {}) {
   // サインインの前に見せるのは、リンクで開いた招待状だけ（オーナーの決定、2026-12-22）
   if (!state.me && route().name !== 'invitation') {
@@ -53,7 +95,8 @@ function render(opts: { fresh?: boolean } = {}) {
   if (document.querySelector('dialog[open]')) return void (pendingRender = true)
   const r = route()
   const routeKey = location.hash || '#/'
-  const fresh = opts.fresh || routeKey !== lastRouteKey
+  const moved = routeKey !== lastRouteKey
+  const fresh = opts.fresh || moved
   const y = window.scrollY
   const prevName = lastRouteName
   if (fresh) noteRoute(prevName, r.name, y, lastRouteKey === '')
@@ -85,27 +128,25 @@ function render(opts: { fresh?: boolean } = {}) {
       // 答えるときにサインイン。終わったら同じ招待状に戻る（答えは、もう一度押したときに送る）
       onSignIn: state.me ? undefined : () => signinScreen(begin),
     })
-  } else {
-    screen = homeScreen({
-      add,
-      account: () => openAccount(onSignOut),
-      filter: (anchor) =>
-        openMenu(
-          anchor,
-          (Object.keys(FILTER_TITLE) as Filter[]).map((f, i) => ({
-            label: FILTER_TITLE[f],
-            checked: f === currentFilter(),
-            separated: i === 3,
-            onSelect: () => transition(() => (setFilter(f), render({ fresh: true }))),
-          })),
-        ),
-    })
-  }
+  } else if (desk()) screen = h('p', { class: 'pane-empty' }, '招待状が選択されていません')
+  else screen = home()
 
-  replaceChildren(app, screen, r.name === 'home' ? homeScreenNotice() : null)
+  if (desk()) {
+    document.documentElement.dataset.desk = 'two'
+    if (listPane.parentNode !== app) {
+      replaceChildren(listPane)
+      replaceChildren(app, listPane, readPane)
+    }
+    paintList(moved && !opts.fresh)
+    replaceChildren(readPane, screen)
+  } else {
+    delete document.documentElement.dataset.desk
+    replaceChildren(app, screen, r.name === 'home' ? homeScreenNotice() : null)
+  }
   // 引っぱって跳ねたときに見える地も、開いた招待状の便箋の色にする
   const st = screen.getAttribute('data-stationery')
-  if (st) document.documentElement.dataset.stationery = st
+  // 並べているあいだは、左の一覧の色まで替わらないように、右だけ
+  if (st && !desk()) document.documentElement.dataset.stationery = st
   else delete document.documentElement.dataset.stationery
   // ホームに戻ったときは、離れたときの位置に（一覧の上に跳ばない）
   if (fresh) window.scrollTo(0, r.name === 'home' ? homeScrollFor(prevName) : 0)
@@ -137,6 +178,7 @@ async function onSignOut() {
   guestsLoaded.clear()
   location.hash = '#/'
   delete document.documentElement.dataset.stationery
+  delete document.documentElement.dataset.desk
   signinScreen(begin)
 }
 
@@ -158,7 +200,7 @@ window.addEventListener('popstate', (e) => {
 window.addEventListener('hashchange', () => {
   const skip = uaTransition
   uaTransition = false
-  if (skip) render()
+  if (skip || desk()) render()
   else transition(() => render())
 })
 
@@ -181,6 +223,24 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 followKeyboard()
+
+onDeskChange(() => state.me && render())
+// 並べて見ているあいだに別の招待状を開いたら、置き換える（一枚ずつ履歴に残すと、戻るのに何度も押すことになるため）
+listPane.addEventListener('click', (e) => {
+  const href = (e.target as Element).closest('.card-link')?.getAttribute('href')
+  if (!href || lastRouteName !== 'invitation' || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return
+  e.preventDefault()
+  location.replace(href)
+})
+startShortcuts({
+  list: () => {
+    const area = desk() ? listPane : app
+    return area.querySelector('.card-link') ? { area, rows: '.card-link' } : null
+  },
+  opens: desk,
+  back: () => app.querySelector<HTMLElement>('.invitation .topbar > a'),
+  create: () => app.querySelector<HTMLElement>('.fab-add'),
+})
 
 const me = currentPubkey()
 if (me) begin(me)

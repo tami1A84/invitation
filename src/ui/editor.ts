@@ -28,7 +28,7 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
   let stationery: Stationery = prev ? stationeryOf(prev) : 'paper'
   const label = prev ? '招待状を編集' : '新しい招待状'
 
-  const cancel = button({ class: 'glass-button', 'aria-label': 'キャンセル' }, icon('close'))
+  const cancel = button({ class: 'glass-button', 'aria-label': 'キャンセル', title: 'キャンセル' }, icon('close'))
   const save = button({ class: 'glass-button', 'aria-label': prev ? '完了' : '作成', disabled: !prev }, icon('check'))
   const head = h('div', { class: 'sheet-head composer-head' }, cancel, h('span', { class: 'title' }, ''), save)
   const s = openSheet({ head, label, class: 'composer' })
@@ -115,7 +115,7 @@ export function openEditor(opts: { prev?: CalEvent; onSaved: (ev: CalEvent) => v
       return
     }
     const change = button({ class: 'pill glass-pill', onclick: () => photoInput.click() }, '写真を変更')
-    const remove = button({ class: 'glass-button', 'aria-label': '写真を外す' }, icon('close'))
+    const remove = button({ class: 'glass-button', 'aria-label': '写真を外す', title: '写真を外す' }, icon('close'))
     remove.addEventListener('click', () => {
       chosen = null
       if (preview) URL.revokeObjectURL(preview)

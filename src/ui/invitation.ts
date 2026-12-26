@@ -109,7 +109,7 @@ export function invitationScreen(
   const tz = !ev.allDay && ev.tzid && ev.tzid !== localTimeZone() ? ev.tzid : null
   const [line1, line2] = whenLines(ev)
 
-  const shareButton = button({ class: 'glass-button', 'aria-label': '共有' }, icon('share'))
+  const shareButton = button({ class: 'glass-button', 'aria-label': '共有', title: '共有' }, icon('share'))
   shareButton.addEventListener('click', () => shareMenu(ev, shareButton))
   const notes = [ev.summary, ev.content].filter(Boolean).join('\n\n')
 
