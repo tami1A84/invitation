@@ -18,6 +18,7 @@ import { currentFilter, FILTER_TITLE, homeScreen, invitationHref, setFilter, typ
 import { openMenu } from './ui/menu'
 import { invitationScreen } from './ui/invitation'
 import { openPeople } from './ui/people'
+import { followSigner } from './ui/other-signin'
 import { signinScreen } from './ui/signin'
 
 const app = document.getElementById('app')!
@@ -223,6 +224,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 followKeyboard()
+followSigner()
 
 onDeskChange(() => state.me && render())
 // 並べて見ているあいだに別の招待状を開いたら、置き換える（一枚ずつ履歴に残すと、戻るのに何度も押すことになるため）
