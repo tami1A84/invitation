@@ -18,8 +18,8 @@ export interface Uploaded {
 
 export const SERVER_LIST_KIND = 10063
 export const UPLOAD_AUTH_KIND = 24242
-/** 一覧がないときの規定のサーバー（オーナーの指定。ポストと同じ） */
-export const DEFAULT_SERVER = 'https://blossoml3001.site'
+/** 一覧がないときの規定のサーバー。先頭から試し、2つめは予備（オーナーの指定、2026-12-27。ポストと同じ） */
+export const DEFAULT_SERVERS = ['https://blossom.band', 'https://blossom.primal.net']
 export const MAX_SERVERS = 5
 /** 描き直す写真の、長い辺の上限 */
 export const MAX_SIDE = 2048
@@ -86,11 +86,13 @@ export function authTemplate(sha256: string, now: number): EventTemplate {
   }
 }
 
+/**
+ * Authorization の値。base64 で読むサーバーにも、base64url（BUD-11、埋めなし）で読むサーバーにも通るように、
+ * 2つの書き方で同じ文字になる JSON にする（ASCII だけ、`>` `?` `~` は \u で書く、長さは空白で3の倍数に）。
+ */
 export function authorizationOf(signed: Event): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(signed))
-  let bin = ''
-  for (const b of bytes) bin += String.fromCharCode(b)
-  return `Nostr ${btoa(bin)}`
+  const json = JSON.stringify(signed).replace(/[^\x20-\x7d]|[>?]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+  return `Nostr ${btoa(json.padEnd(Math.ceil(json.length / 3) * 3))}`
 }
 
 export function urlOfDescriptor(body: unknown, sha256: string): string | null {
@@ -182,7 +184,7 @@ export async function authorize(file: PreparedFile, deps: Pick<UploadDeps, 'sign
 export async function putFile(file: PreparedFile, authorization: string, deps: UploadDeps): Promise<Uploaded> {
   const fetchFn = deps.fetchFn ?? globalThis.fetch.bind(globalThis)
   const listed = serversOf(await deps.serverList().catch(() => null))
-  const servers = (listed.length ? listed : [DEFAULT_SERVER]).slice(0, MAX_SERVERS)
+  const servers = (listed.length ? listed : DEFAULT_SERVERS).slice(0, MAX_SERVERS)
   let last = new UploadError('failed')
   for (const server of servers) {
     try {

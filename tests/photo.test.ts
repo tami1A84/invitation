@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure'
 import { parseCalendarEvent, type Draft } from '../src/lib/nip52'
 import { buildInvitation, imageOf } from '../src/lib/invite'
-import { authorize, prepareFile, putFile, DEFAULT_SERVER, UploadError } from '../src/lib/upload'
+import { authorize, prepareFile, putFile, authorizationOf, DEFAULT_SERVERS, UploadError } from '../src/lib/upload'
 
 const sk = generateSecretKey()
 const sign = async (t: Parameters<typeof finalizeEvent>[0]) => finalizeEvent(t, sk)
@@ -38,8 +38,26 @@ describe('背景の写真', () => {
       return new Response(JSON.stringify({ sha256: f.sha256, url: `https://cdn.example/${f.sha256}.jpg` }), { status: 200 })
     }) as unknown as typeof fetch
     const up = await putFile(f, auth, { sign, serverList: async () => null, fetchFn })
-    expect(calls).toEqual([`${DEFAULT_SERVER}/upload`])
+    expect(calls).toEqual(['https://blossom.band/upload'])
     expect(up.url).toBe(`https://cdn.example/${f.sha256}.jpg`)
+  })
+
+  it('規定のサーバーは、先頭がつながらなくても、断っても、予備へ送る', async () => {
+    const f = { blob: new Blob(['x']), type: 'image/jpeg', size: 1, sha256: 'a'.repeat(64) }
+    for (const refuse of [() => Promise.reject(new TypeError('Failed to fetch')), async () => new Response('', { status: 401 })]) {
+      const fetchFn = (async (url: string) =>
+        url.startsWith(DEFAULT_SERVERS[0]!) ? refuse() : new Response(JSON.stringify({ sha256: f.sha256, url: 'https://blossom.primal.net/a.jpg' }))) as unknown as typeof fetch
+      const up = await putFile(f, 'Nostr x', { sign, serverList: async () => null, fetchFn })
+      expect(up.url).toBe('https://blossom.primal.net/a.jpg')
+    }
+  })
+
+  it('Authorization は、base64 でも base64url でも同じ文字', () => {
+    for (const content of ['Upload file', '写真を送る', 'a>b?c~d', 'x', 'xy']) {
+      const token = authorizationOf({ content } as never).slice('Nostr '.length)
+      expect(token).toMatch(/^[A-Za-z0-9]+$/)
+      expect(JSON.parse(atob(token))).toEqual({ content })
+    }
   })
 
   it('返事のハッシュが違えば使わない', async () => {
