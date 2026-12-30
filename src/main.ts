@@ -5,6 +5,7 @@ import './desktop.css'
 import { decode } from 'nostr-tools/nip19'
 import { h, replaceChildren } from './lib/dom'
 import { currentPubkey, signOut } from './lib/keys'
+import { watchOtherTabs } from './lib/other-tab'
 import { deskMode, onDeskChange } from './lib/desk'
 import { startShortcuts } from './lib/shortcuts'
 import { followKeyboard } from './lib/keyboard'
@@ -225,6 +226,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 followKeyboard()
 followSigner()
+watchOtherTabs(currentPubkey)
 
 onDeskChange(() => state.me && render())
 // 並べて見ているあいだに別の招待状を開いたら、置き換える（一枚ずつ履歴に残すと、戻るのに何度も押すことになるため）
